@@ -74,8 +74,8 @@ export default function Footer() {
                 { to: '/about', label: 'About Intellect' },
                 { to: '/instructors', label: 'Our Team' },
                 { to: 'mailto:hello@intellect.ng', label: 'Contact' },
-                { to: '#!', label: 'Privacy Policy' },
-                { to: '#', label: 'Terms of Service' },
+                { to: '/privacy', label: 'Privacy Policy' },
+                { to: '/terms', label: 'Terms of Service' },
               ].map(l => (
                 <Link key={l.label} to={l.to} className="text-muted" style={{ fontSize: '0.85rem', textDecoration: 'none', transition: 'var(--transition)' }}
                   onMouseEnter={e => (e.currentTarget.style.color = 'var(--primary)')}

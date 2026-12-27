@@ -39,6 +39,7 @@ export function TutorDashboard() {
                     </div>
                   </div>
                   {s.meeting_link && <a href={s.meeting_link} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary btn-icon-start flex-shrink-0"><i className="bi bi-camera-video" /> Join</a>}
+                  {s.recording_url && <a href={s.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary btn-icon-start flex-shrink-0"><i className="bi bi-play-circle" /> Recording</a>}
                 </div>
               ))}
             </div>

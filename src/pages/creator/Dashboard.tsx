@@ -30,7 +30,7 @@ export default function CreatorDashboard() {
           <p className="text-muted mb-4" style={{ maxWidth: 400, margin: '0 auto 1.5rem' }}>
             Share your knowledge, build courses, and earn while helping others learn.
           </p>
-          <Link to="/creator/request-creator" className="btn btn-primary btn-icon-start">
+          <Link to="/become-creator" className="btn btn-primary btn-icon-start">
             <i className="bi bi-send" /> Apply to be a Creator
           </Link>
         </div>

@@ -51,6 +51,7 @@ const adminLinks: NavItem[] = [
   { to: '/admin/users', icon: 'bi-people', label: 'Users' },
   { to: '/admin/enrollments', icon: 'bi-person-check', label: 'Enrollments' },
   { to: '/admin/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },
+  { to: '/admin/categories', icon: 'bi-tags', label: 'Categories' },
   { to: '/admin/team-requests', icon: 'bi-person-badge', label: 'Team Requests' },
   { to: '/admin/schedules', icon: 'bi-calendar3', label: 'Schedules' },
   { to: '/admin/broadcast', icon: 'bi-broadcast', label: 'Broadcasts' },
@@ -107,7 +108,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   sections.push({
     label: 'Account', links: [
       { to: '/profile', icon: 'bi-person-circle', label: 'My Profile' },
-      ...(user && !isCreator && !isAdmin ? [{ to: '/creator', icon: 'bi-pencil-square', label: 'Become a Creator' }] : []),
+      ...(user && !isCreator && !isAdmin ? [{ to: '/become-creator', icon: 'bi-pencil-square', label: 'Become a Creator' }] : []),
     ]
   });
 

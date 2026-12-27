@@ -680,6 +680,7 @@ export interface Schedule {
   start_time: string;
   end_time: string;
   meeting_link?: string;
+  recording_url?: string;
   is_recurring: boolean;
   course_id?: number;
   tutor_id?: number;

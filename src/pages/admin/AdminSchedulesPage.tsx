@@ -16,6 +16,7 @@ export default function AdminSchedulesPage() {
     start_time: '',
     end_time: '',
     meeting_link: '',
+    recording_url: '',
     course_id: '',
     tutor_id: '',
     is_recurring: false,
@@ -46,12 +47,13 @@ export default function AdminSchedulesPage() {
         start_time: new Date(form.start_time).toISOString(),
         end_time: new Date(form.end_time).toISOString(),
         meeting_link: form.meeting_link || undefined,
+        recording_url: form.recording_url || undefined,
         course_id: form.course_id ? Number(form.course_id) : undefined,
         is_recurring: form.is_recurring,
       });
       toast.success('Schedule created!');
       setShowCreate(false);
-      setForm({ title: '', description: '', start_time: '', end_time: '', meeting_link: '', course_id: '', tutor_id: '', is_recurring: false });
+      setForm({ title: '', description: '', start_time: '', end_time: '', meeting_link: '', recording_url: '', course_id: '', tutor_id: '', is_recurring: false });
       load();
     } catch (err: any) {
       toast.error(err.response?.data?.detail || 'Create failed');
@@ -136,6 +138,10 @@ export default function AdminSchedulesPage() {
               <input type="url" className="form-control" placeholder="https://meet.google.com/…" style={{ paddingLeft: '2.5rem' }} value={form.meeting_link} onChange={e => setForm(p => ({ ...p, meeting_link: e.target.value }))} />
             </div>
           </div>
+          <div className="col-12">
+            <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Recording Link (optional, add after the session)</label>
+            <input type="url" className="form-control" placeholder="https://…" value={form.recording_url} onChange={e => setForm(p => ({ ...p, recording_url: e.target.value }))} />
+          </div>
           <div className="col-sm-6">
             <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Related Course</label>
             <select className="form-select" value={form.course_id} onChange={e => setForm(p => ({ ...p, course_id: e.target.value }))}>
@@ -192,8 +198,8 @@ function ScheduleCard({ schedule, past = false }: { schedule: any; past?: boolea
               <i className="bi bi-camera-video" /> Join
             </a>
           )}
-          {schedule.meeting_link && past && (
-            <a href={schedule.meeting_link} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary btn-icon-start">
+          {schedule.recording_url && past && (
+            <a href={schedule.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary btn-icon-start">
               <i className="bi bi-link-45deg" /> Recording
             </a>
           )}
