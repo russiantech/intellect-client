@@ -81,6 +81,7 @@ interface Pricing {
 
   // ── Instructor-led add-on ────────────────────────────────────────────────
   instructor_led_fee: number;
+  refund_window_days: number | '';
 
   // ── Content throttle (PAYG / subscription) ───────────────────────────────
   throttle_enabled: boolean;
@@ -99,6 +100,7 @@ const DEFAULT_PRICING: Pricing = {
   payg_fee:              0,
   access_period_days:    30,
   instructor_led_fee:    0,
+  refund_window_days:    '',
   throttle_enabled:      false,
   weekly_topic_limit:    '',
   monthly_topic_limit:   '',
@@ -606,6 +608,7 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
         payg_fee:              paygFee,
         access_period_days:    Number((c as any).access_period_days || 30),
         instructor_led_fee:    Number((c as any).instructor_led_fee || 0),
+        refund_window_days:    (c as any).refund_window_days ?? '',
         throttle_enabled:      Boolean((c as any).throttle_enabled),
         weekly_topic_limit:    (c as any).weekly_topic_limit  ?? '',
         monthly_topic_limit:   (c as any).monthly_topic_limit ?? '',
@@ -671,6 +674,7 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
         pay_as_you_go_fee:     pricing.is_free || !pricing.payg_enabled  ? 0 : pricing.payg_fee,
         access_period_days:    pricing.payg_enabled ? pricing.access_period_days : 30,
         instructor_led_fee:    pricing.is_free ? 0 : (pricing.instructor_led_fee || 0),
+        refund_window_days:    pricing.is_free || pricing.refund_window_days === '' ? undefined : Number(pricing.refund_window_days),
         // ────────────────────────────────────────────────────────────────────
 
         // Throttle
@@ -1659,6 +1663,17 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
                     <div className="form-text">0 = option not offered.</div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* ── Refund period (also sets when earnings become withdrawable) ── */}
+            {!pricing.is_free && (
+              <div className="mt-3 p-3 rounded-3 border" style={{ borderColor: 'var(--border)' }}>
+                <label className="form-label fw-600 small mb-1">Refund period (days)</label>
+                <input type="number" className="form-control" style={{ maxWidth: 180 }} min={0} max={30} placeholder="Platform default"
+                  value={pricing.refund_window_days}
+                  onChange={e => setP('refund_window_days', e.target.value === '' ? '' : Math.min(30, Math.max(0, Number(e.target.value))))} />
+                <div className="form-text">Students can request a refund only within this period. Your earnings from each sale become withdrawable once it ends. Use 0 for no refunds. Changes apply to future sales.</div>
               </div>
             )}
 

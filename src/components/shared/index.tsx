@@ -222,6 +222,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 
 // ── CERTIFICATE CARD ─────────────────────────────────────────────────────────
+import CertActions from './CertActions';
 export function CertCard({ cert }: { cert: Certificate }) {
   return (
     <div className="certificate-card">
@@ -235,21 +236,7 @@ export function CertCard({ cert }: { cert: Certificate }) {
       <p className="text-muted mb-3" style={{ fontSize: '0.75rem' }}>
         Issued: {new Date(cert.issued_at).toLocaleDateString()}
       </p>
-      <div className="d-flex gap-2 justify-content-center">
-        {cert.cert_url && (
-          <a
-            href={`/api/v1/certificates/${cert.id}/download`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm btn-primary btn-icon-start"
-          >
-            <i className="bi bi-download" /> Download
-          </a>
-        )}
-        <button className="btn btn-sm btn-outline-secondary btn-icon-start">
-          <i className="bi bi-share" /> Share
-        </button>
-      </div>
+      <CertActions id={cert.id} number={cert.cert_number} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { categoryHref } from '@/utils/categoryKey';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { coursesApi } from '@/services/api';
@@ -61,7 +62,7 @@ export default function Home() {
           <div className="row g-2">
             {categories.slice(0, 8).map(cat => (
               <div className="col-6 col-sm-4 col-md-3 col-lg-2" key={cat.id}>
-                <Link to={`/explore?category=${cat.slug}`} className="card text-center p-3 h-100 text-decoration-none" style={{ transition: 'var(--transition)' }}>
+                <Link to={categoryHref(cat)} className="card text-center p-3 h-100 text-decoration-none" style={{ transition: 'var(--transition)' }}>
                   <div className="text-primary mb-2" style={{ fontSize: '1.75rem' }}>
                     {cat.icon ? <i className={`bi ${cat.icon}`} /> : <i className="bi bi-folder" />}
                   </div>

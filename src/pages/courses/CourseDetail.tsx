@@ -33,6 +33,10 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import CourseLiveSessions from '@/components/shared/CourseLiveSessions';
+import { categoryHref } from '@/utils/categoryKey';
+import CourseCommunity from '@/components/shared/CourseCommunity';
+import RecommendedCourses from '@/components/shared/RecommendedCourses';
 import toast from 'react-hot-toast';
 import { coursesApi, enrollmentsApi, paymentsApi } from '@/services/api';
 import { Course } from '@/types';
@@ -1030,7 +1034,7 @@ const handleEnroll = async () => {
           <div className="cd-header">
             <div className="cd-badges">
               {(course.categories || []).map((c: any) => (
-                <span key={c.id} className="cd-cat-badge">{c.title}</span>
+                <Link key={c.id} to={categoryHref(c)} className="cd-cat-badge" style={{ textDecoration: 'none' }}>{c.title}</Link>
               ))}
               {course.level && (
                 <span className={`badge-level ${course.level}`}>{course.level}</span>
@@ -1072,8 +1076,10 @@ const handleEnroll = async () => {
               <div className="cd-creator">
                 <Avatar image={course.creator.image} name={course.creator.name} size={36} />
                 <div>
-                  <div className="cd-creator-name">{course.creator.name}</div>
-                  <div className="cd-creator-role">Course Creator</div>
+                  {course.creator.username
+                    ? <Link to={`/instructors/${course.creator.username}`} className="cd-creator-name text-decoration-none">{course.creator.name}</Link>
+                    : <div className="cd-creator-name">{course.creator.name}</div>}
+                  <div className="cd-creator-role">{course.creator.title || 'Course Creator'}</div>
                 </div>
               </div>
             )}
@@ -1091,14 +1097,18 @@ const handleEnroll = async () => {
                   <div key={t.id} className="cd-instructor-item">
                     <Avatar image={t.image} name={t.name} size={36} />
                     <div>
-                      <div className="cd-instructor-name">{t.name}</div>
-                      <div className="cd-instructor-role">Instructor</div>
+                      {t.username
+                        ? <Link to={`/instructors/${t.username}`} className="cd-instructor-name text-decoration-none">{t.name}</Link>
+                        : <div className="cd-instructor-name">{t.name}</div>}
+                      <div className="cd-instructor-role">{t.title || 'Instructor'}</div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
           )}
+
+          {isEnrolled && <CourseLiveSessions courseId={course.id} />}
 
           {/* What you'll learn */}
           {learnItems.length > 0 && (
@@ -1201,6 +1211,8 @@ const handleEnroll = async () => {
               </ul>
             </div>
           )}
+
+          <CourseCommunity courseId={course.id} />
 
         </div>
         {/* ── end col-lg-8 ── */}
@@ -1338,6 +1350,8 @@ const handleEnroll = async () => {
         {/* ── end col-lg-4 ── */}
 
       </div>
+
+      <div className="mt-4"><RecommendedCourses title="You may also like" similarTo={course.id} limit={4} /></div>
 
       {/* ══ Mobile sticky CTA ══ */}
       <div className="cd-sticky-cta" role="region" aria-label="Quick enroll">

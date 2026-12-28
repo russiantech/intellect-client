@@ -16,12 +16,14 @@ const publicLinks: NavItem[] = [
   { to: '/explore', icon: 'bi-compass', label: 'Browse Courses' },
   { to: '/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },
   { to: '/instructors', icon: 'bi-people', label: 'Creators' },
+  { to: '/agencies', icon: 'bi-building', label: 'Agencies' },
   { to: '/about', icon: 'bi-info-circle', label: 'About Intellect' },
 ];
 
 const studentLinks: NavItem[] = [
   { to: '/dashboard', icon: 'bi-grid', label: 'My Learning' },
   { to: '/my-courses', icon: 'bi-book', label: 'My Courses' },
+  { to: '/sessions', icon: 'bi-camera-video', label: 'My Sessions' },
   { to: '/my-assessments', icon: 'bi-clipboard-check', label: 'My Assessments' },
   { to: '/my-certificates', icon: 'bi-award', label: 'Certificates' },
   { to: '/messages', icon: 'bi-chat-dots', label: 'Messages' },
@@ -42,12 +44,17 @@ const creatorLinks: NavItem[] = [
   { to: '/creator/courses', icon: 'bi-journal-richtext', label: 'My Courses' },
   { to: '/creator/courses/new', icon: 'bi-plus-circle', label: 'Create Course' },
   { to: '/creator/students', icon: 'bi-people', label: 'Students' },
+  { to: '/creator/live', icon: 'bi-camera-video', label: 'Live Sessions' },
+  { to: '/creator/payouts', icon: 'bi-wallet2', label: 'Payouts' },
+  { to: '/creator/certificates', icon: 'bi-award', label: 'Certificates' },
+  { to: '/creator/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },
   { to: '/creator/earnings', icon: 'bi-currency-dollar', label: 'Earnings' },
 ];
 
 const adminLinks: NavItem[] = [
   { to: '/admin', icon: 'bi-speedometer2', label: 'Admin Dashboard' },
   { to: '/admin/courses', icon: 'bi-journal-text', label: 'Courses' },
+  { to: '/admin/payouts', icon: 'bi-wallet2', label: 'Payouts' },
   { to: '/admin/users', icon: 'bi-people', label: 'Users' },
   { to: '/admin/enrollments', icon: 'bi-person-check', label: 'Enrollments' },
   { to: '/admin/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },

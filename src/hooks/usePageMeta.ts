@@ -204,6 +204,7 @@ export function buildCourseSchema(course: {
   creator?:           { name: string } | null;
   avg_rating?:        number | null;
   enrolled_count?:    number | null;
+  feedback_count?:    number | null;
   duration_weeks?:    number | null;
   lang?:              string | null;
   level?:             string | null;
@@ -237,11 +238,13 @@ export function buildCourseSchema(course: {
     }),
   };
 
-  if (course.avg_rating != null && course.enrolled_count != null && course.enrolled_count > 0) {
+  // Only real review counts qualify for aggregateRating (never enrolment numbers).
+  const ratingCount = course.feedback_count ?? 0;
+  if (course.avg_rating != null && ratingCount > 0) {
     schema['aggregateRating'] = {
       '@type':      'AggregateRating',
       ratingValue:  course.avg_rating.toFixed(1),
-      ratingCount:  course.enrolled_count,
+      ratingCount,
       bestRating:   '5',
       worstRating:  '1',
     };

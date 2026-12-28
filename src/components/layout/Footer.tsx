@@ -53,7 +53,7 @@ export default function Footer() {
             <h6 className="fw-700 mb-3" style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Create</h6>
             <div className="d-flex flex-column gap-2">
               {[
-                { to: '/creator', label: 'Creator Studio' },
+                { to: '/become-creator', label: 'Become a Creator' },
                 { to: '/creator/courses/new', label: 'Create Course' },
                 { to: '/creator/earnings', label: 'Earnings' },
                 { to: '/creator/students', label: 'My Students' },

@@ -115,7 +115,7 @@ export function CreatorEarnings() {
                 <tbody>
                   {data.payments?.map((p: any) => (
                     <tr key={p.id}>
-                      <td style={{ fontSize: '0.875rem' }}>{p.course?.title}</td>
+                      <td style={{ fontSize: '0.875rem' }}>{p.course?.title || (p.path ? `Path: ${p.path.title}` : '—')}</td>
                       <td style={{ fontSize: '0.875rem' }}>₦{Number(p.amount).toLocaleString()}</td>
                       <td style={{ fontSize: '0.875rem' }} className="fw-600 text-success">₦{Number(p.creator_amount || 0).toLocaleString()}</td>
                       <td style={{ fontSize: '0.8rem' }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</td>

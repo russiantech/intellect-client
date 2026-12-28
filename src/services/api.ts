@@ -137,6 +137,7 @@ export const usersApi = {
     return api.post('/users/profile/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
   getPublicProfile: (username: string)          => api.get(`/users/public/${username}`),
+  getPublicCourses: (username: string)          => api.get(`/users/public/${username}/courses`),
   listInstructors:  (params?: any)              => api.get('/users/instructors', {params}),
   listUsers:        (params?: any)              => api.get('/users/', { params }),
   getUser:          (id: number)                => api.get(`/users/${id}`),
@@ -262,14 +263,56 @@ export const projectsApi = {
   downloadUrl:    (submissionId: number)       => `${BASE_URL}/projects/submissions/${submissionId}/download`,
 };
 
+// ─── CERTIFICATES ───────────────────────────────
+export const certificatesApi = {
+  pdf:    (id: number)     => api.get(`/certificates/${id}/pdf`, { responseType: 'blob' }),
+  verify: (number: string) => api.get(`/certificates/verify/${encodeURIComponent(number)}`),
+};
+
+// ─── COMMUNITY & RECOMMENDATIONS ──────────────────
+export const communityApi = {
+  engagement: (courseId: number) => api.get(`/community/courses/${courseId}`),
+  like:       (courseId: number) => api.post(`/community/courses/${courseId}/like`),
+  comments:   (courseId: number, page = 1) => api.get(`/community/courses/${courseId}/comments`, { params: { page } }),
+  postComment:(courseId: number, data: { rating: number; comment?: string }) => api.post(`/community/courses/${courseId}/comments`, data),
+  deleteComment: (id: number) => api.delete(`/community/comments/${id}`),
+  recommended: (params?: { limit?: number; similar_to?: number }) => api.get('/recommendations/courses', { params }),
+};
+
+// ─── PAYOUTS ─────────────────────────────────────
+export const payoutsApi = {
+  summary:   ()                  => api.get('/payouts/summary'),
+  banks:     ()                  => api.get('/payouts/banks'),
+  resolve:   (data: any)         => api.post('/payouts/account/resolve', data),
+  saveAccount: (data: any)       => api.put('/payouts/account', data),
+  setAuto:   (auto_payout: boolean) => api.patch('/payouts/account', { auto_payout }),
+  withdraw:  (amount?: number)   => api.post('/payouts/withdraw', amount ? { amount } : {}),
+  adminList: (status?: string)   => api.get('/payouts/admin/list', { params: status ? { status } : {} }),
+  adminApprove: (id: number)     => api.post(`/payouts/admin/${id}/approve`),
+  adminReject:  (id: number, reason?: string) => api.post(`/payouts/admin/${id}/reject`, { reason }),
+  adminFreeze:  (userId: number, frozen: boolean, reason?: string) => api.post(`/payouts/admin/accounts/${userId}/freeze`, { frozen, reason }),
+  adminRunAuto: ()               => api.post('/payouts/admin/run-auto'),
+  adminSettings: ()              => api.get('/payouts/admin/settings'),
+  adminSaveSettings: (data: any) => api.put('/payouts/admin/settings', data),
+  adminPayments: (status = 'successful') => api.get('/payouts/admin/payments', { params: { status } }),
+  adminRefund: (id: number, data: { reason?: string; gateway_refund?: boolean; force?: boolean }) => api.post(`/payouts/admin/payments/${id}/refund`, data),
+};
+
 // ─── ATTENDANCE ──────────────────────────────────
 export const attendanceApi = {
   generateCode:         (scheduleId: number)   => api.post(`/attendance/schedules/${scheduleId}/generate-code`),
   selfCheckIn:          (data: { schedule_id: number; check_in_code: string }) => api.post('/attendance/self-check-in', data),
   markAttendance:       (scheduleId: number, records: any[])            =>
-    api.post(`/attendance/schedules/${scheduleId}/mark`, { schedule_id: scheduleId, records }),
+    api.post(`/attendance/schedule/${scheduleId}/mark`, { schedule_id: scheduleId, records }),
+  roster:               (scheduleId: number)   => api.get(`/attendance/schedule/${scheduleId}/roster`),
+  mySessions:           ()                     => api.get('/attendance/sessions/mine'),
+  pathSchedules:        (pathId: number)       => api.get(`/attendance/path/${pathId}/schedules`),
+  updateSchedule:       (id: number, data: any) => api.put(`/attendance/schedules/${id}`, data),
   getScheduleAttendance:(scheduleId: number)   => api.get(`/attendance/schedules/${scheduleId}`),
   myAttendance:         (courseId: number)     => api.get('/attendance/my-attendance', { params: { course_id: courseId } }),
+  liveRoom:             (scheduleId: number)   => api.get(`/attendance/schedules/${scheduleId}/room`),
+  courseSchedules:      (courseId: number)     => api.get(`/attendance/course/${courseId}/schedules`),
+  createSchedule:       (data: any)            => api.post('/attendance/schedules', data),
 };
 
 // ─── PATHS ────────────────────────────────────────
@@ -416,6 +459,7 @@ export const adminApi = {
   getBrand:           ()                       => api.get('/admin/brand'),
   updateBrand:        (data: any)              => api.put('/admin/brand', data),
   listCategories:     (params?: any)           => api.get('/admin/categories', { params }),
+  setCreatorPlan:     (userId: number, data: { plan: string; expires_at?: string | null }) => api.put(`/admin/users/${userId}/creator-plan`, data),
   restoreCategory:    (id: number)             => api.post(`/admin/categories/${id}/restore`),
   createCategory:     (data: any)              => api.post('/admin/categories', data),
   updateCategory:     (id: number, data: any)  => api.put(`/admin/categories/${id}`, data),
@@ -519,6 +563,23 @@ export const creatorApi = {
   analytics:   ()                     => api.get('/creator/analytics'),
   students:    (courseId?: number)    => api.get('/creator/students', { params: { course_id: courseId } }),
   earnings:    ()                     => api.get('/creator/earnings'),
+  plan:        ()                     => api.get('/creator/plan'),
+  certificates:()                     => api.get('/creator/certificates'),
+  issueCertificate:  (data: { course_id: number; user_id?: number; email?: string }) => api.post('/creator/certificates', data),
+  revokeCertificate: (id: number)     => api.post(`/creator/certificates/${id}/revoke`),
+  myPaths:     ()                     => api.get('/creator/paths'),
+  createPath:  (data: any)            => api.post('/creator/paths', data),
+  updatePath:  (id: number, data: any)=> api.put(`/creator/paths/${id}`, data),
+  setPathApproval: (id: number, approved: boolean) => api.post(`/creator/paths/${id}/approval`, { approved }),
+  requestCollab:   (pathId: number, courseId: number) => api.post(`/creator/paths/${pathId}/collab`, { course_id: courseId }),
+  collab:          ()                     => api.get('/creator/collab'),
+  decideCollab:    (id: number, approve: boolean) => api.post(`/creator/collab/${id}/decision`, { approve }),
+};
+
+// ─── AGENCIES (public) ───────────────────────────
+export const agenciesApi = {
+  list: (params?: any)   => api.get('/agencies', { params }),
+  get:  (slug: string)   => api.get(`/agencies/${slug}`),
 };
 
 // ─── PARTNERSHIPS ────────────────────────────────

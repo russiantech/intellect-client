@@ -68,6 +68,16 @@ const CreatorCourses  = lazy(() => import('@/pages/creator/CreatorCourses'));
 // const CourseEditor    = lazy(() => import('@/pages/creator/CourseEditor'));
 const CreatorStudents = lazy(() => import('@/pages/creator/CreatorStudents'));
 const CreatorEarnings = lazy(() => import('@/pages/creator/CreatorEarnings'));
+const CreatorCertificates = lazy(() => import('@/pages/creator/CreatorCertificates'));
+const CreatorPaths = lazy(() => import('@/pages/creator/CreatorPaths'));
+const CreatorLive = lazy(() => import('@/pages/creator/CreatorLive'));
+const CreatorPayouts = lazy(() => import('@/pages/creator/CreatorPayouts'));
+const AdminPayouts = lazy(() => import('@/pages/admin/AdminPayouts'));
+const VerifyCertificate = lazy(() => import('@/pages/public/VerifyCertificate'));
+const MySessions = lazy(() => import('@/pages/learning/MySessions'));
+const LiveRoom = lazy(() => import('@/pages/learning/LiveRoom'));
+const AgenciesPage = lazy(() => import('@/pages/public/Agencies'));
+const AgencyProfilePage = lazy(() => import('@/pages/public/AgencyProfile'));
 
 // Tutor
 const TutorCourses    = lazy(() => import('@/pages/tutor/TutorCourses'));
@@ -109,7 +119,9 @@ function ProtectedRoute({ children, roles }: { children: JSX.Element; roles?: st
   if (isLoading) return <Loader />;
   if (!isAuthenticated) return <Navigate to="/auth/signin" state={{ from: location }} replace />;
   if (roles && user && !roles.some(r => user.roles.includes(r) || user.primary_role === r)) {
-    return <Navigate to="/" replace />;
+    // Signed-in users who hit a creator-only page (footer link, bookmark, old link) are taken
+    // to the application page instead of being bounced to the home page.
+    return <Navigate to={roles.includes('creator') ? '/become-creator' : '/'} replace />;
   }
   return children;
 }
@@ -158,6 +170,8 @@ export default function App() {
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/search" element={<SearchResults />} />
                 <Route path="/instructors" element={<InstructorsPage />} />
+                <Route path="/agencies" element={<AgenciesPage />} />
+                <Route path="/agencies/:slug" element={<AgencyProfilePage />} />
                 <Route path="/instructors/:username" element={<InstructorsProfile />} />
                 <Route path="/payment/callback" element={<ProtectedRoute><PaymentCallback /></ProtectedRoute>} />
                 <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
@@ -178,7 +192,7 @@ export default function App() {
                 <Route path="/tutor/assessments" element={<ProtectedRoute roles={['tutor','admin','super_admin']}><TutorAssessments /></ProtectedRoute>} />
                 <Route path="/tutor/students" element={<ProtectedRoute roles={['tutor','admin','super_admin']}><TutorStudents /></ProtectedRoute>} />
                 <Route path="/tutor/schedules" element={<ProtectedRoute roles={['tutor','admin','super_admin']}><TutorSchedules /></ProtectedRoute>} />
-                <Route path="/tutor/schedules/:scheduleId/attendance" element={<ProtectedRoute roles={['tutor','admin','super_admin']}><MarkAttendance /></ProtectedRoute>} />
+                <Route path="/tutor/schedules/:scheduleId/attendance" element={<ProtectedRoute roles={['tutor','creator','admin','super_admin']}><MarkAttendance /></ProtectedRoute>} />
 
                 {/* Creator */}
                 <Route path="/become-creator" element={<ProtectedRoute><BecomeCreator /></ProtectedRoute>} />
@@ -187,6 +201,14 @@ export default function App() {
                 <Route path="/creator/courses/new" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CourseEditor permissions={CREATOR_PERMISSIONS} /></ProtectedRoute>} />
                 <Route path="/creator/courses/:id/edit" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CourseEditor permissions={CREATOR_PERMISSIONS} /></ProtectedRoute>} />
                 <Route path="/creator/students" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorStudents /></ProtectedRoute>} />
+                <Route path="/creator/certificates" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorCertificates /></ProtectedRoute>} />
+                <Route path="/creator/paths" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPaths /></ProtectedRoute>} />
+                <Route path="/creator/live" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorLive /></ProtectedRoute>} />
+                <Route path="/creator/payouts" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPayouts /></ProtectedRoute>} />
+                <Route path="/admin/payouts" element={<ProtectedRoute roles={['admin','super_admin']}><AdminPayouts /></ProtectedRoute>} />
+                <Route path="/verify/:number" element={<VerifyCertificate />} />
+                <Route path="/sessions" element={<ProtectedRoute><MySessions /></ProtectedRoute>} />
+                <Route path="/live/:id" element={<ProtectedRoute><LiveRoom /></ProtectedRoute>} />
                 <Route path="/creator/earnings" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorEarnings /></ProtectedRoute>} />
 
                 {/* Admin */}

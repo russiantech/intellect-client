@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { adminApi, usersApi } from '@/services/api';
+import { attendanceApi } from '@/services/api';
 import { Spinner, PageTitle, Avatar } from '@/components/shared/index';
 
 export default function MarkAttendancePage() {
@@ -14,20 +14,16 @@ export default function MarkAttendancePage() {
 
   useEffect(() => {
     if (!scheduleId) return;
-    Promise.all([
-      adminApi.listSchedules(),
-      // In a real app we'd have a students-for-schedule endpoint
-      usersApi.listUsers({ role: 'student', per_page: 50 }),
-    ]).then(([schedRes, studRes]) => {
-      const found = (schedRes.data || []).find((s: any) => s.id === Number(scheduleId));
-      setSchedule(found);
-      const studs = studRes.data.items || [];
+    attendanceApi.roster(Number(scheduleId)).then(res => {
+      setSchedule(res.data.schedule);
+      const studs = res.data.students || [];
       setStudents(studs);
-      // Default all absent
       const defaults: Record<number, boolean> = {};
-      studs.forEach((s: any) => { defaults[s.id] = false; });
+      // Pre-fill from anything already saved so re-opening the page shows the truth.
+      studs.forEach((s: any) => { defaults[s.id] = s.status === 'present' || s.status === 'late'; });
       setAttendance(defaults);
-    }).finally(() => setLoading(false));
+    }).catch((e: any) => toast.error(e.response?.status === 403 ? 'You are not allowed to mark this session' : 'Could not load the class list'))
+      .finally(() => setLoading(false));
   }, [scheduleId]);
 
   const toggleAll = (present: boolean) => {
@@ -40,19 +36,14 @@ export default function MarkAttendancePage() {
     if (!scheduleId) return;
     setSaving(true);
     try {
-      const presentIds = students.filter(s => attendance[s.id]).map(s => s.id);
-      const absentIds = students.filter(s => !attendance[s.id]).map(s => s.id);
-
-      if (presentIds.length > 0) {
-        await adminApi.markAttendance(Number(scheduleId), { schedule_id: Number(scheduleId), student_ids: presentIds, present: true });
-      }
-      if (absentIds.length > 0) {
-        await adminApi.markAttendance(Number(scheduleId), { schedule_id: Number(scheduleId), student_ids: absentIds, present: false });
-      }
-
-      toast.success(`Attendance saved: ${presentIds.length} present, ${absentIds.length} absent`);
-    } catch { toast.error('Failed to save attendance'); }
-    finally { setSaving(false); }
+      const records = students.map(s => ({ user_id: s.id, status: attendance[s.id] ? 'present' : 'absent' }));
+      await attendanceApi.markAttendance(Number(scheduleId), records);
+      const present = records.filter(r => r.status === 'present').length;
+      toast.success(`Attendance saved: ${present} present, ${records.length - present} absent`);
+    } catch (e: any) {
+      const d = e.response?.data?.detail;
+      toast.error(typeof d === 'string' ? d : 'Failed to save attendance');
+    } finally { setSaving(false); }
   };
 
   if (loading) return <Spinner />;
@@ -107,22 +98,22 @@ export default function MarkAttendancePage() {
             <thead>
               <tr>
                 <th>Student</th>
-                <th>Email</th>
+                <th>Username</th>
                 <th style={{ width: 120 }}>Attendance</th>
               </tr>
             </thead>
             <tbody>
               {students.length === 0 ? (
-                <tr><td colSpan={3} className="text-center text-muted py-4">No students found for this course.</td></tr>
+                <tr><td colSpan={3} className="text-center text-muted py-4">No one is in this session's audience yet.</td></tr>
               ) : students.map(student => (
                 <tr key={student.id}>
                   <td>
                     <div className="d-flex align-items-center gap-2">
-                      <Avatar image={student.image} name={student.name || student.username} size={32} />
+                      <Avatar image={undefined} name={student.name || student.username} size={32} />
                       <span className="fw-600" style={{ fontSize: '0.875rem' }}>{student.name || student.username}</span>
                     </div>
                   </td>
-                  <td className="text-muted" style={{ fontSize: '0.8rem' }}>{student.email}</td>
+                  <td className="text-muted" style={{ fontSize: '0.8rem' }}>@{student.username}</td>
                   <td>
                     <div className="d-flex gap-2">
                       <button

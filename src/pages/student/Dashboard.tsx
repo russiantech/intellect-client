@@ -5,6 +5,7 @@ import { Enrollment, Certificate } from '@/types';
 import { Spinner, Empty, CertCard, PageTitle } from '@/components/shared/index';
 import { useAuth } from '@/context/AuthContext';
 import { CourseThumbnail } from '@/components/shared/CourseThumbnail';
+import RecommendedCourses from '@/components/shared/RecommendedCourses';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -154,6 +155,7 @@ export default function StudentDashboard() {
           <i className="bi bi-compass" /> Explore
         </Link>
       </div>
+      <RecommendedCourses />
     </div>
   );
 }

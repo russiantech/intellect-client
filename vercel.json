@@ -1,6 +1,58 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "https://intellect-api.salesnet.ng/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://intellect-api.salesnet.ng/robots.txt"
+    },
+    {
+      "source": "/courses/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|Google-InspectionTool|bingbot|BingPreview|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterestbot|Embedly|redditbot).*"
+        }
+      ],
+      "destination": "https://intellect-api.salesnet.ng/seo/render/courses/:slug"
+    },
+    {
+      "source": "/paths/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|Google-InspectionTool|bingbot|BingPreview|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterestbot|Embedly|redditbot).*"
+        }
+      ],
+      "destination": "https://intellect-api.salesnet.ng/seo/render/paths/:slug"
+    },
+    {
+      "source": "/instructors/:username",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|Google-InspectionTool|bingbot|BingPreview|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterestbot|Embedly|redditbot).*"
+        }
+      ],
+      "destination": "https://intellect-api.salesnet.ng/seo/render/instructors/:username"
+    },
+    {
+      "source": "/agencies/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|Google-InspectionTool|bingbot|BingPreview|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterestbot|Embedly|redditbot).*"
+        }
+      ],
+      "destination": "https://intellect-api.salesnet.ng/seo/render/agencies/:slug"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

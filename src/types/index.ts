@@ -159,6 +159,7 @@ export interface Course {
   topics_count: number;
   enrolled_count: number;
   avg_rating?: number;
+  feedback_count?: number;
   is_enrolled: boolean;
   progress_pct: number;
   tutors?: Partial<User>[];
@@ -746,6 +747,8 @@ export interface Creator {
   id: number;
   name: string;
   image?: string;
+  username?: string;
+  title?: string;
 }
 
 export interface PaginatedResponse<T> {

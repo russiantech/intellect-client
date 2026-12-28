@@ -1,0 +1,55 @@
+/* AI assistant widget — desktop floating card, phone-friendly sheet.
+   Uses dvh + safe-area insets so it stays centred and above the keyboard / home bar. */
+.ai-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  border: none; color: #fff; cursor: pointer; font-size: 1.3rem;
+  box-shadow: 0 4px 20px rgba(88, 38, 238, 0.45);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 900; transition: transform 0.2s;
+}
+.ai-fab:hover { transform: scale(1.1); }
+
+.ai-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  width: 360px;
+  max-width: calc(100vw - 2rem);
+  height: min(520px, calc(100dvh - 3rem));
+  z-index: 900;
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
+  transition: height 0.25s ease;
+}
+.ai-panel.is-minimized { height: 52px; }
+.ai-panel__messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0.875rem; display: flex; flex-direction: column; gap: 0.625rem; }
+.ai-panel__input { font-size: 0.8rem; }
+
+@media (max-width: 575.98px) {
+  .ai-fab { right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+
+  /* Centred, near-full-width sheet with equal gutters on both sides */
+  .ai-panel {
+    left: 0.5rem; right: 0.5rem; width: auto; max-width: none;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    height: min(80dvh, 600px);
+    border-radius: 1rem;
+  }
+  .ai-panel.is-minimized { height: 52px; }
+  /* >=16px stops iOS Safari zooming the page when the field is focused */
+  .ai-panel__input { font-size: 16px; }
+}
+
+/* Short landscape phones: use almost the whole height */
+@media (max-height: 480px) {
+  .ai-panel { height: calc(100dvh - 1rem); bottom: 0.5rem; }
+  .ai-panel.is-minimized { height: 52px; }
+}

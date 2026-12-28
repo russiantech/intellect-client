@@ -8,6 +8,7 @@ import {
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { coursesApi } from '@/services/api';
 import { Course, Category } from '@/types';
+import { categoryKey } from '@/utils/categoryKey';
 import { CourseCard, Spinner, Empty } from '@/components/shared/index';
 import '@/styles/pages/courses/Explore.css';
 import Pagination from '@/components/shared/Pagination';
@@ -75,10 +76,6 @@ const DEFAULT_FILTERS: Filters = {
  *
  * Fix: fall back to the numeric id (as a string) which is always unique.
  */
-function categoryKey(cat: Category): string {
-  const slug = cat.slug?.trim();
-  return slug || String(cat.id);
-}
 
 function hasActiveFilters(filters: Filters): boolean {
   return (
@@ -477,6 +474,15 @@ export default function Explore() {
     levels:     params.get('level')    ? [params.get('level')!]    : [],
     sort:       params.get('sort')     || 'newest',
   });
+
+  /* ── Keep the filter in step when the URL's ?category= changes (e.g. a category chip clicked elsewhere) ── */
+  const urlCategory = params.get('category');
+  useEffect(() => {
+    setFilters(f => {
+      const next = urlCategory ? [urlCategory] : [];
+      return JSON.stringify(f.categories) === JSON.stringify(next) ? f : { ...f, categories: next };
+    });
+  }, [urlCategory]);
 
   /* ── Load categories once ── */
   useEffect(() => {

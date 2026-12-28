@@ -1,5 +1,6 @@
 // pages/public/InstructorProfile.tsx
 import { useState, useEffect } from 'react';
+import CreatorCourses from '@/components/shared/CreatorCourses';
 import { useParams, Link } from 'react-router-dom';
 import { usersApi } from '@/services/api';
 import { Avatar, Spinner } from '@/components/shared';
@@ -293,6 +294,8 @@ export default function InstructorProfile() {
               </section>
             )}
 
+            <CreatorCourses username={instructor.username} firstName={instructor.name?.split(' ')[0]} />
+
             {/* Projects */}
             {projects.length > 0 && (
               <section className="ip-section">
@@ -376,7 +379,7 @@ export default function InstructorProfile() {
               <i className="bi bi-mortarboard-fill ip-cta-icon" />
               <p className="ip-cta-text">Explore courses taught by {instructor.name?.split(' ')[0] || 'this instructor'}</p>
               <Link
-                to={`/explore?instructor=${instructor.username}`}
+                to="#courses" onClick={e => { e.preventDefault(); document.querySelector('.ip-section')?.scrollIntoView({ behavior: 'smooth' }); }}
                 className="btn btn-primary w-100"
                 style={{ fontSize: '0.85rem' }}
               >

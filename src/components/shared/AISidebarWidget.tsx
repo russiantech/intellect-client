@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { aiApi } from '@/services/api';
+import '@/styles/components/shared/AISidebarWidget.css';
 import { useAuth } from '@/context/AuthContext';
 
 interface Message {
@@ -46,8 +47,12 @@ export default function AISidebarWidget() {
       const res = await aiApi.chat({ message: userMsg.content, history: messages.slice(-8) });
       setMessages(prev => [...prev, { role: 'assistant', content: res.data.reply }]);
     } catch (err: any) {
-      const errMsg = err.response?.data?.detail || 'AI is unavailable right now.';
-      setMessages(prev => [...prev, { role: 'assistant', content: `Sorry, ${errMsg}` }]);
+      const detail = err.response?.data?.detail;
+      const errMsg = typeof detail === 'string' && detail
+        ? detail
+        : err.code === 'ECONNABORTED' ? 'The AI took too long to respond. Please try again.'
+        : 'AI is unavailable right now. Please try again in a moment.';
+      setMessages(prev => [...prev, { role: 'assistant', content: errMsg }]);
     } finally {
       setLoading(false);
     }
@@ -58,19 +63,10 @@ export default function AISidebarWidget() {
       {/* Floating button */}
       {!open && (
         <button
+          className="ai-fab"
           onClick={() => setOpen(true)}
-          style={{
-            position: 'fixed', bottom: '1.5rem', right: '1.5rem',
-            width: 52, height: 52, borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))',
-            border: 'none', color: '#fff', cursor: 'pointer',
-            boxShadow: '0 4px 20px rgba(74,144,217,0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '1.3rem', zIndex: 900, transition: 'transform 0.2s',
-          }}
-          onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.1)')}
-          onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
           title="Ask Intellect AI"
+          aria-label="Open Intellect AI assistant"
         >
           <i className="bi bi-robot" />
         </button>
@@ -78,18 +74,7 @@ export default function AISidebarWidget() {
 
       {/* Chat panel */}
       {open && (
-        <div style={{
-          position: 'fixed', bottom: '1.5rem', right: '1.5rem',
-          width: 360, zIndex: 900,
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: '0 8px 40px rgba(0,0,0,0.18)',
-          border: '1px solid var(--border)',
-          background: 'var(--card-bg)',
-          display: 'flex', flexDirection: 'column',
-          maxHeight: minimized ? 52 : 520,
-          transition: 'max-height 0.25s ease',
-          overflow: 'hidden',
-        }}>
+        <div className={`ai-panel${minimized ? ' is-minimized' : ''}`} role="dialog" aria-label="Intellect AI assistant">
           {/* Header */}
           <div
             style={{
@@ -114,6 +99,7 @@ export default function AISidebarWidget() {
                 className="btn btn-sm p-0"
                 style={{ width: 24, height: 24, borderRadius: '50%', background: 'rgba(255,255,255,0.15)', color: '#fff', border: 'none', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 onClick={e => { e.stopPropagation(); setMinimized(p => !p); }}
+                aria-label={minimized ? 'Expand chat' : 'Minimise chat'}
               >
                 <i className={`bi bi-chevron-${minimized ? 'up' : 'down'}`} />
               </button>
@@ -121,6 +107,7 @@ export default function AISidebarWidget() {
                 className="btn btn-sm p-0"
                 style={{ width: 24, height: 24, borderRadius: '50%', background: 'rgba(255,255,255,0.15)', color: '#fff', border: 'none', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 onClick={e => { e.stopPropagation(); setOpen(false); setMinimized(false); }}
+                aria-label="Close chat"
               >
                 <i className="bi bi-x" />
               </button>
@@ -130,7 +117,7 @@ export default function AISidebarWidget() {
           {!minimized && (
             <>
               {/* Messages */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+              <div className="ai-panel__messages" aria-live="polite">
                 {messages.map((msg, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
                     {msg.role === 'assistant' && (
@@ -202,6 +189,9 @@ export default function AISidebarWidget() {
               {/* Input */}
               <div style={{ padding: '0.625rem 0.875rem', borderTop: '1px solid var(--border)', display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
                 <textarea
+                  className="ai-panel__input"
+                  aria-label="Message Intellect AI"
+                  maxLength={4000}
                   rows={1}
                   placeholder="Ask anything…"
                   value={input}
@@ -210,7 +200,7 @@ export default function AISidebarWidget() {
                   style={{
                     flex: 1, resize: 'none', border: '1px solid var(--border)',
                     borderRadius: 999, padding: '0.4rem 0.875rem',
-                    fontSize: '0.8rem', outline: 'none', background: 'var(--bg)', color: 'var(--text)',
+                    outline: 'none', background: 'var(--bg)', color: 'var(--text)',
                     fontFamily: 'var(--font-body)', lineHeight: 1.4,
                     maxHeight: 80,
                   }}
@@ -218,6 +208,7 @@ export default function AISidebarWidget() {
                   onBlur={e => (e.target.style.borderColor = 'var(--border)')}
                 />
                 <button
+                  aria-label="Send message"
                   onClick={sendMessage}
                   disabled={loading || !input.trim()}
                   style={{
