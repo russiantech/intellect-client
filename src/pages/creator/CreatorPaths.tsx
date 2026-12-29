@@ -77,9 +77,9 @@ export default function CreatorPaths() {
         <div className="stat-icon purple mx-auto mb-3" style={{ width: 64, height: 64, fontSize: '1.8rem' }}><i className="bi bi-lock" /></div>
         <h5 className="fw-700">Learning paths are a premium feature</h5>
         <p className="text-muted mx-auto" style={{ maxWidth: 460, fontSize: '0.9rem' }}>
-          Available on the Organisation plan for established creators and agencies. Contact us to upgrade your account.
+          Available on the Organisation plan. Upgrade in a minute — it activates automatically after payment.
         </p>
-        <Link to="/about" className="btn btn-primary mx-auto">Talk to us</Link>
+        <Link to="/creator/plan" className="btn btn-primary mx-auto">View plans</Link>
       </div>
     </div>
   );

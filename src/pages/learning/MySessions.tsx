@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import SessionActions, { sessionScope } from '@/components/shared/SessionActions';
 import toast from 'react-hot-toast';
 import { attendanceApi } from '@/services/api';
 import { Spinner, Empty, PageTitle } from '@/components/shared/index';
@@ -19,12 +19,9 @@ export default function MySessions() {
   const card = (s: any) => (
     <div className="col-md-6" key={s.id}><div className="card p-3 h-100">
       <div className="fw-700">{s.title}</div>
-      <div className="text-muted small mb-2">{fmt(s.start_time)}</div>
-      <div className="d-flex flex-wrap gap-2 mt-auto">
-        {s.in_app && <Link to={`/live/${s.id}`} className="btn btn-sm btn-primary">Join</Link>}
-        {!s.in_app && s.meeting_link && <a href={s.meeting_link} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">Join</a>}
-        {s.recording_url && <a href={s.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-play-circle me-1" />Recording</a>}
-      </div>
+      <div className="text-muted small">{fmt(s.start_time)}</div>
+      <div className="small mb-2"><i className="bi bi-book me-1 text-primary" />{sessionScope(s)}</div>
+      <div className="mt-auto"><SessionActions s={s} /></div>
     </div></div>
   );
   return (

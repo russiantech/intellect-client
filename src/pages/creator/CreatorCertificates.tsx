@@ -1,3 +1,4 @@
+import SignatureManager from '@/components/shared/SignatureManager';
 import CertActions from '@/components/shared/CertActions';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -41,6 +42,7 @@ export default function CreatorCertificates() {
   return (
     <div className="fade-in">
       <PageTitle title="Certificates" subtitle="Issue certificates to students of your courses" />
+      <SignatureManager />
       <div className="card p-3 p-md-4 mb-4">
         <div className="row g-2 align-items-end">
           <div className="col-md-5">
@@ -63,14 +65,15 @@ export default function CreatorCertificates() {
       {certs.length === 0 ? <Empty icon="bi-award" title="No certificates issued yet" /> : (
         <div className="card"><div className="table-responsive">
           <table className="table align-middle mb-0">
-            <thead><tr><th>Student</th><th className="d-none d-md-table-cell">Number</th><th>Status</th><th className="text-end" /></tr></thead>
+            <thead><tr><th>Student</th><th>Course</th><th className="d-none d-md-table-cell">Number</th><th>Status</th><th className="text-end" /></tr></thead>
             <tbody>
               {certs.map(c => (
                 <tr key={c.id}>
                   <td>{c.student?.name || '—'}<div className="text-muted small">@{c.student?.username}</div></td>
+                  <td className="small">{c.title || (c.path_id ? 'Learning path' : '—')}</td>
                   <td className="d-none d-md-table-cell small">{c.cert_number}</td>
                   <td><span className={`badge ${c.status === 'issued' ? 'bg-success' : 'bg-secondary'}`}>{c.status}</span></td>
-                  <td className="text-end"><div className="d-flex gap-2 justify-content-end flex-wrap">{c.status === 'issued' && <CertActions id={c.id} number={c.cert_number} showShare={false} />}{c.status === 'issued' && <button className="btn btn-sm btn-outline-danger" onClick={() => revoke(c.id)}>Revoke</button>}</div></td>
+                  <td className="text-end"><div className="d-flex gap-2 justify-content-end flex-wrap">{c.status === 'issued' && <CertActions id={c.id} number={c.cert_number} title={c.title} showShare={false} />}{c.status === 'issued' && <button className="btn btn-sm btn-outline-danger" onClick={() => revoke(c.id)}>Revoke</button>}</div></td>
                 </tr>
               ))}
             </tbody>

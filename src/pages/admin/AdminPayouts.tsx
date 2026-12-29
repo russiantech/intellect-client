@@ -15,6 +15,14 @@ const FIELDS: { key: string; label: string; hint: string; step?: number }[] = [
   { key: 'new_creator_days', label: 'New-account window (days)', hint: 'Accounts younger than this get the limit below.' },
   { key: 'new_creator_limit', label: 'New-account withdrawal limit (₦)', hint: 'Larger requests from new accounts are held for review.' },
   { key: 'auto_payouts_interval_minutes', label: 'Auto-payout interval (minutes)', hint: 'How often the automatic run happens (min 15).' },
+  { key: 'plan_pro_monthly', label: 'Pro plan — monthly (₦)', hint: 'Creator plan price. 0 = not on sale.' },
+  { key: 'plan_pro_yearly', label: 'Pro plan — yearly (₦)', hint: '0 = not on sale.' },
+  { key: 'plan_organisation_monthly', label: 'Organisation plan — monthly (₦)', hint: '0 = not on sale.' },
+  { key: 'plan_organisation_yearly', label: 'Organisation plan — yearly (₦)', hint: '0 = not on sale.' },
+  { key: 'plan_pro_monthly_usd', label: 'Pro plan — monthly ($)', hint: 'US-dollar price for international creators. 0 = not offered in USD.' },
+  { key: 'plan_pro_yearly_usd', label: 'Pro plan — yearly ($)', hint: '0 = not offered in USD.' },
+  { key: 'plan_organisation_monthly_usd', label: 'Organisation plan — monthly ($)', hint: '0 = not offered in USD.' },
+  { key: 'plan_organisation_yearly_usd', label: 'Organisation plan — yearly ($)', hint: '0 = not offered in USD.' },
 ];
 
 export default function AdminPayouts() {

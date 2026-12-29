@@ -32,6 +32,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { money, setActiveCurrency } from '@/utils/money';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import CourseLiveSessions from '@/components/shared/CourseLiveSessions';
 import { categoryHref } from '@/utils/categoryKey';
@@ -346,7 +347,7 @@ function PaymentTypeSelector({
           >
             <span className="cd-payment-pill-label">{opt.label}</span>
             {opt.fee > 0 && (
-              <span className="cd-payment-pill-price">₦{opt.fee.toLocaleString()}</span>
+              <span className="cd-payment-pill-price">{money(opt.fee)}</span>
             )}
             {opt.fee === 0 && opt.payment_type === 'free' && (
               <span className="cd-payment-pill-price" style={{ color: 'var(--success)' }}>Free</span>
@@ -402,6 +403,8 @@ export default function CourseDetail() {
   const navigate       = useNavigate();
 
   const [course,       setCourse]       = useState<Course | null>(null);
+  setActiveCurrency((course as any)?.currency);                // nested price components format in the course's currency
+  useEffect(() => () => setActiveCurrency('NGN'), []);
   const [loading,      setLoading]      = useState(true);
   const [enrolling,    setEnrolling]    = useState(false);
 
@@ -893,7 +896,7 @@ const handleEnroll = async () => {
           <span className="cd-free-badge"><i className="bi bi-lightning-fill me-1" />Free</span>
           {hasInstructorOption && !isEnrolled && (
             <div className="cd-price-type" style={{ marginTop: '0.25rem' }}>
-              + ₦{instructorLedFee.toLocaleString()} for instructor-led
+              + {money(instructorLedFee)} for instructor-led
             </div>
           )}
         </div>
@@ -903,9 +906,9 @@ const handleEnroll = async () => {
     if (compact) {
       return (
         <div className="cd-sticky-price">
-          <span className="cd-sticky-price-main">₦{totalPrice.toLocaleString()}</span>
+          <span className="cd-sticky-price-main">{money(totalPrice)}</span>
           {(discountInfo?.valid || instructorLed) && (
-            <span className="cd-sticky-price-orig">₦{selectedPayment.fee.toLocaleString()}</span>
+            <span className="cd-sticky-price-orig">{money(selectedPayment.fee)}</span>
           )}
           <span className="cd-sticky-price-type">{selectedPayment.label}</span>
         </div>
@@ -915,9 +918,9 @@ const handleEnroll = async () => {
     return (
       <div className="cd-price-block">
         <span className="cd-price-main">
-          ₦{totalPrice.toLocaleString()}
+          {money(totalPrice)}
           {(discountInfo?.valid || instructorLed) && (
-            <span className="cd-price-original">₦{selectedPayment.fee.toLocaleString()}</span>
+            <span className="cd-price-original">{money(selectedPayment.fee)}</span>
           )}
         </span>
 
@@ -940,13 +943,13 @@ const handleEnroll = async () => {
  
 
         {discountInfo?.valid && (
-          <div className="cd-price-savings">You save ₦{discountInfo.savings.toLocaleString()}</div>
+          <div className="cd-price-savings">You save {money(discountInfo.savings)}</div>
         )}
 
         {/* Instructor-led fee breakdown */}
         {instructorLed && instructorLedFee > 0 && (
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-            Base ₦{discountedBase.toLocaleString()} + instructor ₦{instructorLedFee.toLocaleString()}
+            Base {money(discountedBase)} + instructor {money(instructorLedFee)}
           </div>
         )}
 
@@ -1003,7 +1006,7 @@ const handleEnroll = async () => {
             <i className={`bi ${isFree ? 'bi-lightning-fill' : 'bi-lock-fill'}`} />
             {isFree
               ? 'Enroll for Free'
-              : `Enroll · ₦${totalPrice.toLocaleString()}`}
+              : `Enroll · ${money(totalPrice)}`}
           </>
         )}
       </button>
@@ -1288,7 +1291,7 @@ const handleEnroll = async () => {
                           className="badge bg-primary ms-2"
                           style={{ fontSize: '0.65rem', verticalAlign: 'middle' }}
                         >
-                          +₦{instructorLedFee.toLocaleString()}
+                          +{money(instructorLedFee)}
                         </span>
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.15rem', lineHeight: 1.4 }}>
@@ -1396,7 +1399,7 @@ const handleEnroll = async () => {
                 disabled={enrolling}
               >
                 <i className="bi bi-lightning-fill" />
-                {isFree ? 'Enroll for Free' : `Enroll · ₦${totalPrice.toLocaleString()}`}
+                {isFree ? 'Enroll for Free' : `Enroll · ${money(totalPrice)}`}
               </button>
             </div>
           </div>

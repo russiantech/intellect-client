@@ -1,3 +1,4 @@
+import SessionActions from '@/components/shared/SessionActions';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { attendanceApi } from '@/services/api';
@@ -27,11 +28,7 @@ export default function CourseLiveSessions({ courseId }: { courseId: number }) {
                   {new Date(s.start_time).toLocaleString('en-NG', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </div>
               </div>
-              <div className="d-flex gap-2">
-                {!past && s.in_app && <Link to={`/live/${s.id}`} className="btn btn-sm btn-primary">Join</Link>}
-                {!past && !s.in_app && s.meeting_link && <a href={s.meeting_link} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">Join</a>}
-                {past && s.recording_url && <a href={s.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary">Recording</a>}
-              </div>
+              <SessionActions s={s} past={past} />
             </div>
           );
         })}

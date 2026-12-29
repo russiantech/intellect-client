@@ -229,14 +229,15 @@ export function CertCard({ cert }: { cert: Certificate }) {
       <div className="text-primary mb-2" style={{ fontSize: '2.5rem' }}>
         <i className="bi bi-award-fill" />
       </div>
-      <h6 className="fw-700 mb-1">{cert.course?.title || 'Course Completion'}</h6>
+      <h6 className="fw-700 mb-1">{cert.course?.title || (cert as any).path?.title || 'Course Completion'}</h6>
+      {(cert as any).path && !cert.course && <span className="badge bg-primary-light text-primary mb-2">Learning path</span>}
       <p className="text-muted mb-2" style={{ fontSize: '0.8rem' }}>
         Certificate No: {cert.cert_number}
       </p>
       <p className="text-muted mb-3" style={{ fontSize: '0.75rem' }}>
         Issued: {new Date(cert.issued_at).toLocaleDateString()}
       </p>
-      <CertActions id={cert.id} number={cert.cert_number} />
+      <CertActions id={cert.id} number={cert.cert_number} title={cert.course?.title || (cert as any).path?.title} />
     </div>
   );
 }

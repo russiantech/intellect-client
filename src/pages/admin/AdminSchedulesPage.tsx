@@ -1,3 +1,4 @@
+import SessionActions from '@/components/shared/SessionActions';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { adminApi, coursesApi, usersApi } from '@/services/api';
@@ -190,19 +191,10 @@ function ScheduleCard({ schedule, past = false }: { schedule: any; past?: boolea
         <div className="d-flex flex-column gap-1 text-muted mb-3" style={{ fontSize: '0.78rem' }}>
           <div><i className="bi bi-calendar3 me-2 text-primary" />{startDate.toLocaleDateString('en-NG', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</div>
           <div><i className="bi bi-clock me-2 text-primary" />{startDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })} — {endDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })} ({durationMins}min)</div>
-          {schedule.course_id && <div><i className="bi bi-book me-2 text-primary" />Course #{schedule.course_id}</div>}
+          <div><i className="bi bi-book me-2 text-primary" />{schedule.course_title || (schedule.path_title ? `Path: ${schedule.path_title}` : 'Standalone session')}</div>
         </div>
         <div className="d-flex gap-2 mt-auto flex-wrap">
-          {schedule.meeting_link && !past && (
-            <a href={schedule.meeting_link} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary btn-icon-start">
-              <i className="bi bi-camera-video" /> Join
-            </a>
-          )}
-          {schedule.recording_url && past && (
-            <a href={schedule.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary btn-icon-start">
-              <i className="bi bi-link-45deg" /> Recording
-            </a>
-          )}
+          <SessionActions s={schedule} past={past} />
           <a href={`/tutor/schedules/${schedule.id}/attendance`} className="btn btn-sm btn-outline-secondary btn-icon-start">
             <i className="bi bi-person-check" /> Attendance
           </a>

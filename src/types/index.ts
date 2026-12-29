@@ -169,6 +169,7 @@ export interface Course {
 }
 */
 export interface Course {
+  currency?: string;
   id: number;
   title: string;
   slug: string;

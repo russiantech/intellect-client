@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { payoutsApi } from '@/services/api';
 import { Spinner, Empty, PageTitle } from '@/components/shared/index';
+import BankSelect from '@/components/shared/BankSelect';
+import { EarningsPanel } from './CreatorPages';
 
 const naira = (n: number) => `₦${(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const errMsg = (e: any, fb: string) => { const d = e.response?.data?.detail; return typeof d === 'string' ? d : fb; };
@@ -10,6 +13,9 @@ const badge: Record<string, string> = { paid: 'bg-success', processing: 'bg-info
 export default function CreatorPayouts() {
   const [data, setData] = useState<any>(null);
   const [banks, setBanks] = useState<any[]>([]);
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get('tab') === 'sales' ? 'sales' : 'payouts';
+  const setTab = (t: string) => setSp(t === 'sales' ? { tab: 'sales' } : {}, { replace: true });
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ bank_code: '', account_number: '' });
@@ -49,7 +55,12 @@ export default function CreatorPayouts() {
   );
   return (
     <div className="fade-in">
-      <PageTitle title="Payouts" subtitle="Your earnings, settled to your bank account" />
+      <PageTitle title="Earnings & Payouts" subtitle="Your sales, your balance, and your withdrawals in one place" />
+      <ul className="nav nav-pills mb-3 gap-1">
+        <li className="nav-item"><button className={`nav-link ${tab === 'payouts' ? 'active' : ''}`} onClick={() => setTab('payouts')}>Balance &amp; withdrawals</button></li>
+        <li className="nav-item"><button className={`nav-link ${tab === 'sales' ? 'active' : ''}`} onClick={() => setTab('sales')}>Sales</button></li>
+      </ul>
+      {tab === 'sales' ? <EarningsPanel /> : <>
       <div className="row g-3 mb-4">
         {stat('Available to withdraw', naira(b.available))}
         {stat('Pending clearance', naira(b.pending_clearance), b.next_clearance_at ? `Next release ${new Date(b.next_clearance_at).toLocaleDateString('en-NG')}` : 'Earnings clear after each course’s refund period')}
@@ -66,8 +77,7 @@ export default function CreatorPayouts() {
         {editing ? (
           <div className="row g-2 align-items-end">
             <div className="col-md-5"><label className="form-label small fw-600">Bank</label>
-              <select className="form-select" value={form.bank_code} onChange={e => { setForm(p => ({ ...p, bank_code: e.target.value })); setResolved(''); }}>
-                <option value="">Select bank…</option>{banks.map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></div>
+              <BankSelect banks={banks} value={form.bank_code} onChange={code => { setForm(p => ({ ...p, bank_code: code })); setResolved(''); }} /></div>
             <div className="col-md-4"><label className="form-label small fw-600">Account number</label>
               <input className="form-control" inputMode="numeric" maxLength={10} value={form.account_number} onChange={e => { setForm(p => ({ ...p, account_number: e.target.value.replace(/\D/g, '') })); setResolved(''); }} /></div>
             <div className="col-md-3 d-flex gap-2">
@@ -106,6 +116,7 @@ export default function CreatorPayouts() {
                 {(p.failure_reason || p.hold_reason) && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.failure_reason || p.hold_reason}</div>}</td></tr>
           ))}</tbody></table></div></div>
       )}
+      </>}
     </div>
   );
 }

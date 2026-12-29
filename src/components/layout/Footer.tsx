@@ -55,7 +55,7 @@ export default function Footer() {
               {[
                 { to: '/become-creator', label: 'Become a Creator' },
                 { to: '/creator/courses/new', label: 'Create Course' },
-                { to: '/creator/earnings', label: 'Earnings' },
+                { to: '/creator/payouts', label: 'Earnings & Payouts' },
                 { to: '/creator/students', label: 'My Students' },
               ].map(l => (
                 <Link key={l.to} to={l.to} className="text-muted" style={{ fontSize: '0.85rem', textDecoration: 'none', transition: 'var(--transition)' }}

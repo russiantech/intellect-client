@@ -67,7 +67,7 @@ export default function CreatorDashboard() {
         <Link to="/creator/courses" className="btn btn-outline-secondary btn-icon-start">
           <i className="bi bi-journal-text" /> My Courses
         </Link>
-        <Link to="/creator/earnings" className="btn btn-outline-secondary btn-icon-start">
+        <Link to="/creator/payouts?tab=sales" className="btn btn-outline-secondary btn-icon-start">
           <i className="bi bi-currency-dollar" /> Earnings
         </Link>
       </div>

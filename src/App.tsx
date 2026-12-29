@@ -67,13 +67,14 @@ const CourseRevenueConfig = lazy(() => import('@/pages/admin/CourseRevenueConfig
 const CreatorCourses  = lazy(() => import('@/pages/creator/CreatorCourses'));
 // const CourseEditor    = lazy(() => import('@/pages/creator/CourseEditor'));
 const CreatorStudents = lazy(() => import('@/pages/creator/CreatorStudents'));
-const CreatorEarnings = lazy(() => import('@/pages/creator/CreatorEarnings'));
 const CreatorCertificates = lazy(() => import('@/pages/creator/CreatorCertificates'));
 const CreatorPaths = lazy(() => import('@/pages/creator/CreatorPaths'));
 const CreatorLive = lazy(() => import('@/pages/creator/CreatorLive'));
 const CreatorPayouts = lazy(() => import('@/pages/creator/CreatorPayouts'));
+const CreatorPlan = lazy(() => import('@/pages/creator/CreatorPlan'));
 const AdminPayouts = lazy(() => import('@/pages/admin/AdminPayouts'));
 const VerifyCertificate = lazy(() => import('@/pages/public/VerifyCertificate'));
+const SessionDetail = lazy(() => import('@/pages/learning/SessionDetail'));
 const MySessions = lazy(() => import('@/pages/learning/MySessions'));
 const LiveRoom = lazy(() => import('@/pages/learning/LiveRoom'));
 const AgenciesPage = lazy(() => import('@/pages/public/Agencies'));
@@ -204,12 +205,14 @@ export default function App() {
                 <Route path="/creator/certificates" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorCertificates /></ProtectedRoute>} />
                 <Route path="/creator/paths" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPaths /></ProtectedRoute>} />
                 <Route path="/creator/live" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorLive /></ProtectedRoute>} />
+                <Route path="/creator/plan" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPlan /></ProtectedRoute>} />
                 <Route path="/creator/payouts" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPayouts /></ProtectedRoute>} />
                 <Route path="/admin/payouts" element={<ProtectedRoute roles={['admin','super_admin']}><AdminPayouts /></ProtectedRoute>} />
                 <Route path="/verify/:number" element={<VerifyCertificate />} />
+                <Route path="/sessions/:id" element={<ProtectedRoute><SessionDetail /></ProtectedRoute>} />
                 <Route path="/sessions" element={<ProtectedRoute><MySessions /></ProtectedRoute>} />
                 <Route path="/live/:id" element={<ProtectedRoute><LiveRoom /></ProtectedRoute>} />
-                <Route path="/creator/earnings" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorEarnings /></ProtectedRoute>} />
+                <Route path="/creator/earnings" element={<Navigate to="/creator/payouts?tab=sales" replace />} />
 
                 {/* Admin */}
                 <Route path="/admin" element={<ProtectedRoute roles={['admin','super_admin']}><AdminDash /></ProtectedRoute>} />

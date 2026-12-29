@@ -45,10 +45,10 @@ const creatorLinks: NavItem[] = [
   { to: '/creator/courses/new', icon: 'bi-plus-circle', label: 'Create Course' },
   { to: '/creator/students', icon: 'bi-people', label: 'Students' },
   { to: '/creator/live', icon: 'bi-camera-video', label: 'Live Sessions' },
-  { to: '/creator/payouts', icon: 'bi-wallet2', label: 'Payouts' },
+  { to: '/creator/payouts', icon: 'bi-wallet2', label: 'Earnings & Payouts' },
   { to: '/creator/certificates', icon: 'bi-award', label: 'Certificates' },
   { to: '/creator/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },
-  { to: '/creator/earnings', icon: 'bi-currency-dollar', label: 'Earnings' },
+  { to: '/creator/plan', icon: 'bi-stars', label: 'Plan & Upgrade' },
 ];
 
 const adminLinks: NavItem[] = [

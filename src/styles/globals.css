@@ -347,7 +347,16 @@ a:hover { color: var(--primary-dark); }
 /* ─── BUTTONS ────────────────────────────────── */
 .btn { border-radius: var(--radius); font-weight: 600; font-size: 0.875rem; transition: var(--transition); }
 .btn-primary { background: var(--primary); border-color: var(--primary); }
-.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.btn-primary:hover, .btn-primary:focus-visible, .btn-primary:active { background: var(--primary-dark) !important; border-color: var(--primary-dark) !important; }
+.btn-outline-primary { color: var(--primary); border-color: var(--primary); }
+.btn-outline-primary:hover, .btn-outline-primary:active, .btn-check:checked + .btn-outline-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--primary-light); }
+/* Brand tabs / pills (replaces Bootstrap blue) */
+.nav-pills .nav-link { color: var(--text-muted, #6b7280); border-radius: 999px; font-weight: 600; font-size: 0.85rem; padding: 0.45rem 1rem; }
+.nav-pills .nav-link:hover { color: var(--primary); background: var(--primary-light); }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link { background: var(--primary); color: #fff; }
+.border-primary { border-color: var(--primary) !important; }
+.badge.bg-primary { background: var(--primary) !important; }
 
 .btn-icon-start { display: inline-flex; align-items: center; gap: 0.4rem; }
 

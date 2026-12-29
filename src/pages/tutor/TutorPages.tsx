@@ -1,3 +1,4 @@
+import SessionActions from '@/components/shared/SessionActions';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -38,8 +39,7 @@ export function TutorDashboard() {
                       {new Date(s.start_time).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
-                  {s.meeting_link && <a href={s.meeting_link} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary btn-icon-start flex-shrink-0"><i className="bi bi-camera-video" /> Join</a>}
-                  {s.recording_url && <a href={s.recording_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary btn-icon-start flex-shrink-0"><i className="bi bi-play-circle" /> Recording</a>}
+                  <SessionActions s={s} />
                 </div>
               ))}
             </div>
@@ -95,7 +95,7 @@ export function TutorSchedules() {
                   <i className="bi bi-hourglass me-1" />{Math.round((new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 60000)}min
                 </div>
                 <div className="d-flex gap-2 flex-wrap mt-auto">
-                  {s.meeting_link && <a href={s.meeting_link} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary btn-icon-start"><i className="bi bi-camera-video" /> Join</a>}
+                  <SessionActions s={s} />
                   <a href={`/tutor/schedules/${s.id}/attendance`} className="btn btn-sm btn-outline-secondary btn-icon-start"><i className="bi bi-person-check" /> Attendance</a>
                 </div>
               </div>

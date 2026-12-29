@@ -8,6 +8,43 @@ const api: AxiosInstance = axios.create({
   timeout: 60000,
 });
 
+// ── Read cache ────────────────────────────────────────────────────────────────
+// Public, read-mostly GETs are served from memory for a short time and de-duplicated while in
+// flight, so navigating back and forth (or React double-effects) doesn't hit the network again.
+// Keyed per user (Authorization header) and cleared by ANY write, so own changes show immediately.
+const CACHEABLE = [/^\/courses\/?(\?|$)/, /^\/courses\/meta\//, /^\/courses\/[^/]+$/, /^\/paths(\/|\?|$)/, /^\/users\/instructors/,
+  /^\/users\/public\//, /^\/community\/courses\//, /^\/recommendations\//, /^\/agencies/, /^\/categories/];
+const READ_TTL_MS = 45_000;
+const readCache = new Map<string, { at: number; res: any }>();
+const inflight = new Map<string, Promise<any>>();
+const baseAdapter = axios.getAdapter(api.defaults.adapter as any);
+api.defaults.adapter = async (config: any) => {
+  const method = (config.method || 'get').toLowerCase();
+  if (method !== 'get') {
+    readCache.clear();
+    return baseAdapter(config);
+  }
+  const url: string = config.url || '';
+  if (!CACHEABLE.some(r => r.test(url))) return baseAdapter(config);
+  const auth = (config.headers?.Authorization || config.headers?.get?.('Authorization') || '') as string;
+  const key = `${auth}|${url}|${JSON.stringify(config.params || {})}`;
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < READ_TTL_MS) return { ...hit.res, config };
+  let p = inflight.get(key);
+  if (!p) {
+    p = baseAdapter(config).then(res => {
+      readCache.set(key, { at: Date.now(), res: { ...res } });
+      if (readCache.size > 200) readCache.delete(readCache.keys().next().value as string);
+      return res;
+    }).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  const res = await p;
+  return { ...res, config };
+};
+/** Drop cached reads (e.g. on logout / account switch). */
+export const clearReadCache = () => { readCache.clear(); inflight.clear(); };
+
 // Token injection
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
@@ -300,10 +337,12 @@ export const payoutsApi = {
 
 // ─── ATTENDANCE ──────────────────────────────────
 export const attendanceApi = {
+  invitable:            (params: { course_id?: number; path_id?: number; q?: string; limit?: number }) => api.get('/attendance/invitable', { params }),
   generateCode:         (scheduleId: number)   => api.post(`/attendance/schedules/${scheduleId}/generate-code`),
   selfCheckIn:          (data: { schedule_id: number; check_in_code: string }) => api.post('/attendance/self-check-in', data),
   markAttendance:       (scheduleId: number, records: any[])            =>
     api.post(`/attendance/schedule/${scheduleId}/mark`, { schedule_id: scheduleId, records }),
+  getSchedule:          (id: number)           => api.get(`/attendance/schedule/${id}`),
   roster:               (scheduleId: number)   => api.get(`/attendance/schedule/${scheduleId}/roster`),
   mySessions:           ()                     => api.get('/attendance/sessions/mine'),
   pathSchedules:        (pathId: number)       => api.get(`/attendance/path/${pathId}/schedules`),
@@ -564,6 +603,8 @@ export const creatorApi = {
   students:    (courseId?: number)    => api.get('/creator/students', { params: { course_id: courseId } }),
   earnings:    ()                     => api.get('/creator/earnings'),
   plan:        ()                     => api.get('/creator/plan'),
+  planCheckout:(data: { plan: string; period: string; currency?: string }) => api.post('/creator/plan/checkout', data),
+  planVerify:  (reference: string)    => api.post('/creator/plan/verify', { reference }),
   certificates:()                     => api.get('/creator/certificates'),
   issueCertificate:  (data: { course_id: number; user_id?: number; email?: string }) => api.post('/creator/certificates', data),
   revokeCertificate: (id: number)     => api.post(`/creator/certificates/${id}/revoke`),
@@ -616,3 +657,9 @@ export const aiApi = {
 };
 
 export default api;
+export const signatureApi = {
+  me:       ()                 => api.get('/signature/me'),
+  upload:   (file: File)       => { const f = new FormData(); f.append('file', file); return api.put('/signature/me', f, { headers: { 'Content-Type': 'multipart/form-data' } }); },
+  remove:   ()                 => api.delete('/signature/me'),
+  platform: (data: { signer_id?: number; title?: string }) => api.put('/signature/platform', data),
+};

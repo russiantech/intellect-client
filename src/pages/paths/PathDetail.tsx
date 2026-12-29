@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
+import { money } from '@/utils/money';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { pathsApi } from '@/services/api';
 import { LearningPath, Course } from '@/types';
@@ -181,7 +182,7 @@ function PaymentTypeSelector({
             {opt.payment_type === 'free' ? (
               <span className="pd-payment-pill-price free">Free</span>
             ) : opt.fee > 0 ? (
-              <span className="pd-payment-pill-price">₦{opt.fee.toLocaleString()}</span>
+              <span className="pd-payment-pill-price">{money(opt.fee)}</span>
             ) : null}
           </button>
         ))}
@@ -219,7 +220,7 @@ function PriceBlock({
           <i className="bi bi-lightning-fill me-1" />Free
         </span>
         {instructorLedFee > 0 && (
-          <div className="pd-price-type">+ ₦{instructorLedFee.toLocaleString()} for instructor-led</div>
+          <div className="pd-price-type">+ {money(instructorLedFee)} for instructor-led</div>
         )}
       </div>
     );
@@ -228,22 +229,22 @@ function PriceBlock({
   return (
     <div className="pd-price-block">
       <span className="pd-price-main">
-        ₦{total.toLocaleString()}
+        {money(total)}
         {periodSuffix && (
           <span className="pd-price-period" style={{ fontSize: '0.7em', fontWeight: 400, marginLeft: '0.2em', opacity: 0.7 }}>
             {periodSuffix}
           </span>
         )}
         {(discountInfo?.valid || instructorLed) && (
-          <span className="pd-price-original">₦{selectedPayment.fee.toLocaleString()}</span>
+          <span className="pd-price-original">{money(selectedPayment.fee)}</span>
         )}
       </span>
       {discountInfo?.valid && (
-        <div className="pd-price-savings">You save ₦{discountInfo.savings.toLocaleString()}</div>
+        <div className="pd-price-savings">You save {money(discountInfo.savings)}</div>
       )}
       {instructorLed && instructorLedFee > 0 && (
         <div className="pd-price-breakdown">
-          Base ₦{discountedBase.toLocaleString()} + instructor ₦{instructorLedFee.toLocaleString()}
+          Base {money(discountedBase)} + instructor {money(instructorLedFee)}
         </div>
       )}
       <div className="pd-price-type">{selectedPayment.label}</div>
@@ -290,7 +291,7 @@ function CtaButton({
       ) : (
         <>
           <i className={`bi ${isFree ? 'bi-lightning-fill' : 'bi-lock-fill'}`} />
-          {isFree ? 'Enroll for Free' : `Enroll · ₦${totalPrice.toLocaleString()}`}
+          {isFree ? 'Enroll for Free' : `Enroll · ${money(totalPrice)}`}
         </>
       )}
     </button>
@@ -551,7 +552,7 @@ function PathDetailView({ path, pathId }: { path: LearningPath; pathId: number }
                         <i className="bi bi-person-video3 me-1 text-primary" />
                         Instructor-led learning
                         <span className="badge bg-primary ms-2">
-                          +₦{instructorLedFee.toLocaleString()}
+                          +{money(instructorLedFee)}
                         </span>
                       </div>
                       <div className="pd-il-desc">
@@ -621,10 +622,10 @@ function PathDetailView({ path, pathId }: { path: LearningPath; pathId: number }
         ) : (
           <div className="pd-sticky-price">
             <span className="pd-sticky-price-main">
-              {isFree ? 'Free' : `₦${totalPrice.toLocaleString()}`}
+              {isFree ? 'Free' : `${money(totalPrice)}`}
             </span>
             {!isFree && (discountInfo?.valid || instructorLed) && (
-              <span className="pd-sticky-price-orig">₦{selectedPayment.fee.toLocaleString()}</span>
+              <span className="pd-sticky-price-orig">{money(selectedPayment.fee)}</span>
             )}
           </div>
         )}

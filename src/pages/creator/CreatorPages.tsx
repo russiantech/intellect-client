@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { money } from '@/utils/money';
 import { Link } from 'react-router-dom';
 import { creatorApi } from '@/services/api';
 import { Spinner, Empty, PageTitle, StatusBadge, Avatar } from '@/components/shared/index';
@@ -29,9 +30,9 @@ export function CreatorCourses() {
                     <div className="text-muted" style={{ fontSize: '0.72rem' }}>{c.created_at ? new Date(c.created_at).toLocaleDateString() : ''}</div>
                   </td>
                   <td><StatusBadge status={c.status} /></td>
-                  <td style={{ fontSize: '0.875rem' }}>{c.fee > 0 ? `₦${Number(c.fee).toLocaleString()}` : <span className="text-success">Free</span>}</td>
+                  <td style={{ fontSize: '0.875rem' }}>{c.fee > 0 ? `${money(Number(c.fee), c.currency)}` : <span className="text-success">Free</span>}</td>
                   <td style={{ fontSize: '0.875rem' }}>{c.enrollments}</td>
-                  <td style={{ fontSize: '0.875rem' }}>₦{(c.earnings || 0).toLocaleString()}</td>
+                  <td style={{ fontSize: '0.875rem' }}>{money(c.earnings || 0, c.currency)}</td>
                   <td>
                     <div className="d-flex gap-1">
                       <Link to={`/creator/courses/${c.id}/edit`} className="btn btn-sm btn-outline-primary"><i className="bi bi-pencil" /></Link>
@@ -91,19 +92,18 @@ export function CreatorStudents() {
   );
 }
 
-export function CreatorEarnings() {
+export function EarningsPanel() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => { creatorApi.earnings().then(r => setData(r.data)).finally(() => setLoading(false)); }, []);
   return (
     <div className="fade-in">
-      <PageTitle title="Earnings" subtitle="Your revenue from course sales" />
       {loading ? <Spinner /> : !data ? null : (
         <>
           <div className="row g-3 mb-4">
             <div className="col-6 col-md-4">
               <div className="card p-3 text-center">
-                <div className="fw-700 fs-4 text-primary">₦{(data.total || 0).toLocaleString()}</div>
+                <div className="fw-700 fs-4 text-primary">{money(data.total || 0)}</div>
                 <div className="text-muted small">Total Earnings</div>
               </div>
             </div>
@@ -116,8 +116,8 @@ export function CreatorEarnings() {
                   {data.payments?.map((p: any) => (
                     <tr key={p.id}>
                       <td style={{ fontSize: '0.875rem' }}>{p.course?.title || (p.path ? `Path: ${p.path.title}` : '—')}</td>
-                      <td style={{ fontSize: '0.875rem' }}>₦{Number(p.amount).toLocaleString()}</td>
-                      <td style={{ fontSize: '0.875rem' }} className="fw-600 text-success">₦{Number(p.creator_amount || 0).toLocaleString()}</td>
+                      <td style={{ fontSize: '0.875rem' }}>{money(Number(p.amount))}</td>
+                      <td style={{ fontSize: '0.875rem' }} className="fw-600 text-success">{money(Number(p.creator_amount || 0))}</td>
                       <td style={{ fontSize: '0.8rem' }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</td>
                     </tr>
                   ))}
@@ -127,6 +127,15 @@ export function CreatorEarnings() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+export function CreatorEarnings() {
+  return (
+    <div className="fade-in">
+      <PageTitle title="Earnings" subtitle="Your revenue from course sales" />
+      <EarningsPanel />
     </div>
   );
 }

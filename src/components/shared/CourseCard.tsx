@@ -9,6 +9,7 @@
  */
 
 import React, { useMemo, useState, useCallback, useRef } from 'react';
+import { money } from '@/utils/money';
 import { Link } from 'react-router-dom';
 import { resolveImage } from '@/utils/resolveImage';   // adjust path as needed
 import type { Course } from '@/types';                  // adjust path as needed
@@ -223,7 +224,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onEnroll: _onEnr
       <div className="course-card-footer">
         <div>
           {course.fee > 0 ? (
-            <span className="fw-700 text-primary">₦{course.fee.toLocaleString()}</span>
+            <span className="fw-700 text-primary">{money(course.fee, course.currency)}</span>
           ) : (
             <span className="badge bg-success text-white" style={{ fontSize: '0.75rem' }}>
               Free

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { money } from '@/utils/money';
 import { Link } from 'react-router-dom';
 import { pathsApi } from '@/services/api';
 import { LearningPath } from '@/types';
@@ -67,7 +68,7 @@ export default function PathsPage() {
                         <i className="bi bi-collection me-1" />{p.courses_count} courses
                       </span>
                       {p.fee > 0 ? (
-                        <span className="fw-700 text-primary">₦{p.fee.toLocaleString()}</span>
+                        <span className="fw-700 text-primary">{money(p.fee)}</span>
                       ) : (
                         <span className="badge bg-success">Free</span>
                       )}
