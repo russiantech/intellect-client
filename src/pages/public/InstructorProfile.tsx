@@ -4,6 +4,7 @@ import CreatorCourses from '@/components/shared/CreatorCourses';
 import { useParams, Link } from 'react-router-dom';
 import { usersApi } from '@/services/api';
 import { Avatar, Spinner } from '@/components/shared';
+import { useAuth } from '@/context/AuthContext';
 import '@/styles/pages/instructors/InstructorProfile.css';
 import { usePageMeta, buildPersonSchema, buildBreadcrumbSchema, INTELLECT } from '@/hooks/usePageMeta';
 
@@ -166,6 +167,7 @@ function ProjectCard({ project: p }: { project: Project }) {
 }
 
 export default function InstructorProfile() {
+  const { user: viewer } = useAuth();
   const { username } = useParams<{ username: string }>();
   const [instructor, setInstructor] = useState<InstructorFull | null>(null);
   const [loading, setLoading] = useState(true);
@@ -272,6 +274,11 @@ export default function InstructorProfile() {
                 </span>
               </div>
               <SocialLinks socials={instructor.socials} />
+              {viewer?.id !== instructor.id && (
+                <Link to={viewer ? `/messages/${instructor.id}` : `/login?redirect=${encodeURIComponent(`/messages/${instructor.id}`)}`} className="btn btn-primary btn-sm mt-3">
+                  <i className="bi bi-chat-dots me-2" />Message
+                </Link>
+              )}
             </div>
           </div>
         </div>

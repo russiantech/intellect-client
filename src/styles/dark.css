@@ -1,0 +1,78 @@
+/* Dark theme — loaded last. Variables first, then the few places that cannot use variables. */
+[data-theme='dark'] {
+  --bg: #0f1220;
+  --foreground: #171a2b;
+  --card-bg: #171a2b;
+  --surface-2: #20243a;
+  --border: #2a2f49;
+  --hover-bg: #20243a; --surface: #1b1f33; --surface-alt: #20243a;
+  --border-dark: #3a4060; --skeleton-base: #20243a; --skeleton-shine: #2a2f49;
+  --primary-subtle: rgba(88,38,238,.2); --primary-border: rgba(124,85,245,.5); --primary-soft: rgba(88,38,238,.28);
+
+  --text: #e6e8f2;
+  --text-muted: #a3a9c2;
+  --text-light: #7c83a3;
+
+  --primary-light: rgba(88, 38, 238, 0.22);
+  --accent-light: rgba(243, 130, 7, 0.16);
+  --primary: #7c55f5;          /* lifted a little for contrast on dark surfaces */
+  --primary-dark: #9b7bff;
+
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='dark'] body { background: var(--bg); color: var(--text); }
+[data-theme='dark'] a:hover { color: var(--primary-dark); }
+
+/* Bootstrap utilities that hard-code light colours */
+[data-theme='dark'] .bg-light  { background-color: var(--surface-2) !important; color: var(--text); }
+[data-theme='dark'] .bg-white  { background-color: var(--card-bg) !important; }
+[data-theme='dark'] .text-dark:not(.badge):not(.bg-warning) { color: var(--text) !important; }
+[data-theme='dark'] .text-muted { color: var(--text-muted) !important; }
+[data-theme='dark'] .border, [data-theme='dark'] .border-top, [data-theme='dark'] .border-bottom { border-color: var(--border) !important; }
+[data-theme='dark'] .bg-primary-light { background: var(--primary-light) !important; color: #c9b8ff !important; }
+[data-theme='dark'] .text-primary { color: #b7a2ff !important; }
+
+/* Components that Bootstrap themes from its own variables */
+[data-theme='dark'] .card,
+[data-theme='dark'] .modal-content,
+[data-theme='dark'] .dropdown-menu,
+[data-theme='dark'] .list-group-item,
+[data-theme='dark'] .offcanvas { background-color: var(--card-bg); color: var(--text); border-color: var(--border); }
+[data-theme='dark'] .form-control,
+[data-theme='dark'] .form-select { background-color: var(--surface-2); color: var(--text); border-color: var(--border); }
+[data-theme='dark'] .form-control::placeholder { color: var(--text-light); }
+[data-theme='dark'] .form-control:focus,
+[data-theme='dark'] .form-select:focus { background-color: var(--surface-2); color: var(--text); border-color: var(--primary); }
+[data-theme='dark'] .form-control:disabled,
+[data-theme='dark'] .form-control[readonly] { background-color: var(--card-bg); opacity: .85; }
+[data-theme='dark'] .table { --bs-table-bg: transparent; --bs-table-color: var(--text); --bs-table-border-color: var(--border);
+  --bs-table-striped-bg: var(--surface-2); --bs-table-hover-bg: var(--surface-2); color: var(--text); }
+[data-theme='dark'] .table > thead { background: var(--surface-2); }
+[data-theme='dark'] .table th { color: var(--text-muted); }
+[data-theme='dark'] .btn-outline-secondary { color: var(--text-muted); border-color: var(--border); }
+[data-theme='dark'] .btn-outline-secondary:hover { background: var(--surface-2); color: var(--text); }
+[data-theme='dark'] .dropdown-item { color: var(--text); }
+[data-theme='dark'] .dropdown-item:hover { background: var(--surface-2); }
+[data-theme='dark'] .progress { background-color: var(--surface-2); }
+[data-theme='dark'] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+[data-theme='dark'] hr { border-color: var(--border); opacity: 1; }
+
+/* Soft status chips: keep them readable on dark */
+[data-theme='dark'] .stat-icon.yellow, [data-theme='dark'] .badge-level.intermediate { background: rgba(243,130,7,.2); color: #fbbf77; }
+[data-theme='dark'] .stat-icon.red, [data-theme='dark'] .badge-level.expert, [data-theme='dark'] .badge-level.advanced { background: rgba(239,68,68,.2); color: #fca5a5; }
+[data-theme='dark'] .stat-icon.purple { background: rgba(124,85,245,.25); color: #c9b8ff; }
+[data-theme='dark'] .role-badge--creator { background: rgba(243,130,7,.18); color: #fbbf77; }
+[data-theme='dark'] .alert-warning, [data-theme='dark'] .alert-info, [data-theme='dark'] .alert-danger, [data-theme='dark'] .alert-success { color: var(--text); }
+
+/* Images with transparent white backgrounds (logos) keep a light chip */
+[data-theme='dark'] .auth-logo, [data-theme='dark'] .brand-chip { background: #fff; }
+
+/* Primary-coloured text/borders need a lighter tint on dark surfaces */
+[data-theme='dark'] .btn-outline-primary { color: #a78bfa; border-color: #7c55f5; }
+[data-theme='dark'] .btn-outline-primary:hover,
+[data-theme='dark'] .btn-outline-primary:focus { color: #fff; background: var(--primary); border-color: var(--primary); }
+[data-theme='dark'] .btn-link, [data-theme='dark'] .text-primary { color: #a78bfa !important; }
+[data-theme='dark'] .list-group-item { background: var(--card-bg); color: var(--text); border-color: var(--border); }
+[data-theme='dark'] .list-group-item.active { background: var(--primary); color: #fff; }

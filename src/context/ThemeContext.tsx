@@ -12,13 +12,18 @@ const ThemeContext = createContext<ThemeContextType | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('intellect_theme') as Theme;
-    return saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    let saved: Theme | null = null;
+    try { saved = localStorage.getItem('intellect_theme') as Theme | null; } catch { /* ignore */ }
+    if (saved === 'light' || saved === 'dark') return saved;
+    return 'light'; // light is the default; dark only when the user chooses it
   });
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('intellect_theme', theme);
+    const root = document.documentElement;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-bs-theme', theme);       // Bootstrap 5.3 dark mode (forms, modals, tables, dropdowns…)
+    root.style.colorScheme = theme;
+    try { localStorage.setItem('intellect_theme', theme); } catch { /* private mode */ }
   }, [theme]);
 
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');

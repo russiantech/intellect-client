@@ -3,6 +3,7 @@
 import { assessmentsApi } from '@/services/api'; // add to your api service if not present
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { apiError } from '@/utils/apiError';
 import "@/styles/pages/courses/LessonAssessment.css"; // create this CSS file for styling the panel
 
 // const ASSESSMENT_TYPES = [
@@ -570,8 +571,18 @@ const ASSESSMENT_TYPES = [
   { value: 'exam',      label: 'Exam',      icon: 'bi-file-earmark-check'  },
 ] as const;
  
+/** ISO (UTC) timestamp -> yyyy-mm-dd in the teacher's own time zone, for <input type="date">. */
+const toLocalDate = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+};
+
 const AQTYPE_LABELS: Record<string, string> = {
   mcq:          'Multiple Choice',
+  multi_select: 'Multiple Select',
   true_false:   'True / False',
   short_answer: 'Short Answer',
   essay:        'Essay',
@@ -605,8 +616,7 @@ export function LessonAssessmentPanel({
     title:              '',
     assessment_type:    'classwork' as string,
     instructions:       '',
-    total_marks:        100,
-    pass_mark:          50,
+    pass_mark:          50,          // percentage of the total
     max_attempts:       2,
     time_limit_minutes: 0,
     due_date:           '',
@@ -623,7 +633,7 @@ export function LessonAssessmentPanel({
     setLoading(true);
     assessmentsApi.getForLesson(lessonId)
       .then(r => setAssessments(Array.isArray(r.data) ? r.data : []))
-      .catch(() => setAssessments([]))           // never crash — just show empty
+      .catch((e) => { setAssessments([]); toast.error(apiError(e, 'Could not load assessments')); })
       .finally(() => setLoading(false));
   }, [lessonId]);
  
@@ -640,17 +650,17 @@ export function LessonAssessmentPanel({
       title:              a.title,
       assessment_type:    a.assessment_type,
       instructions:       a.instructions        || '',
-      total_marks:        a.total_marks,
       pass_mark:          a.pass_mark,
       max_attempts:       a.max_attempts,
       time_limit_minutes: a.time_limit_minutes  || 0,
-      due_date:           a.due_date ? a.due_date.split('T')[0] : '',
+      due_date:           a.due_date ? toLocalDate(a.due_date) : '',
       shuffle_questions:  a.shuffle_questions,
       show_answers_after: a.show_answers_after,
       is_auto_graded:     a.is_auto_graded,
     });
     const qs = (a.questions || []).map((q: any) => ({
-      ...q,
+      ...q,                                   // keeps `id` so the server updates instead of recreating
+      correct_answer: q.correct_answer ?? '',
       options: q.options?.length
         ? q.options
         : [{ text: '', is_correct: false }, { text: '', is_correct: false }],
@@ -665,7 +675,7 @@ export function LessonAssessmentPanel({
     setQuestions(prev => [
       ...prev,
       {
-        body: '', question_type: 'mcq', marks: 10, partial_credit: false,
+        body: '', question_type: 'mcq', marks: 1, partial_credit: false,
         options: [{ text: '', is_correct: false }, { text: '', is_correct: false }],
         correct_answer: '', explanation: '',
       },
@@ -681,9 +691,30 @@ export function LessonAssessmentPanel({
   const updateQuestion = (i: number, patch: any) =>
     setQuestions(prev => prev.map((q, idx) => idx === i ? { ...q, ...patch } : q));
  
+  const changeType = (qi: number, type: string) =>
+    setQuestions(prev => prev.map((q, idx) => {
+      if (idx !== qi) return q;
+      const next: any = { ...q, question_type: type };
+      if (type === 'true_false') next.correct_answer = ['true', 'false'].includes(String(q.correct_answer).toLowerCase()) ? q.correct_answer : 'True';
+      else if (['short_answer', 'essay', 'fill_blank'].includes(type)) next.correct_answer = ['true', 'false'].includes(String(q.correct_answer).toLowerCase()) || String(q.correct_answer || '').startsWith('[') ? '' : (q.correct_answer || '');
+      if (type === 'mcq') {          // single answer: keep only the first correct option
+        let seen = false;
+        next.options = (q.options || []).map((o: any) => { const c = o.is_correct && !seen; if (c) seen = true; return { ...o, is_correct: c }; });
+      }
+      return next;
+    }));
+
   const updateOption = (qi: number, oi: number, patch: any) =>
     setQuestions(prev => prev.map((q, idx) => idx === qi
-      ? { ...q, options: q.options.map((o: any, oidx: number) => oidx === oi ? { ...o, ...patch } : o) }
+      ? {
+          ...q,
+          options: q.options.map((o: any, oidx: number) => {
+            if (oidx === oi) return { ...o, ...patch };
+            // single-answer questions: ticking one option un-ticks the rest
+            if (q.question_type === 'mcq' && patch.is_correct) return { ...o, is_correct: false };
+            return o;
+          }),
+        }
       : q));
  
   const addOption = (qi: number) =>
@@ -697,40 +728,76 @@ export function LessonAssessmentPanel({
       : q));
  
   /* ── Build API payload ── */
+  const totalMarks = Math.round(questions.reduce((t, q) => t + (Number(q.marks) || 0), 0) * 100) / 100;
+
+  const buildQuestion = (q: any, i: number) => {
+    const hasOptions = q.question_type === 'mcq' || q.question_type === 'multi_select';
+    return {
+      ...(q.id ? { id: q.id } : {}),
+      body:           (q.body || '').trim(),
+      question_type:  q.question_type,
+      marks:          Number(q.marks) || 0,
+      partial_credit: !!q.partial_credit && q.question_type === 'multi_select',
+      order_index:    i,
+      options:        hasOptions
+        ? (q.options || []).filter((o: any) => (o.text || '').trim()).map((o: any) => ({ text: o.text.trim(), is_correct: !!o.is_correct }))
+        : undefined,
+      correct_answer: hasOptions ? undefined : (q.correct_answer || undefined),
+      explanation:    (q.explanation || '').trim() || undefined,
+    };
+  };
+
+  /** Mirrors the server rules so the teacher gets a precise message before anything is sent. */
+  const validate = (): string | null => {
+    if (!form.title.trim()) return 'Title is required';
+    if (questions.length === 0) return 'Add at least one question';
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      const n = `Question ${i + 1}`;
+      if (!(q.body || '').trim()) { setCurrentQIdx(i); return `${n}: enter the question text`; }
+      if (!(Number(q.marks) > 0)) { setCurrentQIdx(i); return `${n}: marks must be greater than 0`; }
+      if (q.question_type === 'mcq' || q.question_type === 'multi_select') {
+        const opts = (q.options || []).filter((o: any) => (o.text || '').trim());
+        const correct = opts.filter((o: any) => o.is_correct).length;
+        if (opts.length < 2) { setCurrentQIdx(i); return `${n}: add at least two options`; }
+        if (correct < 1) { setCurrentQIdx(i); return `${n}: mark the correct option`; }
+        if (q.question_type === 'mcq' && correct !== 1) { setCurrentQIdx(i); return `${n}: choose exactly one correct option`; }
+      }
+      if (q.question_type === 'true_false' && !['true', 'false'].includes(String(q.correct_answer || '').toLowerCase())) {
+        setCurrentQIdx(i); return `${n}: choose True or False`;
+      }
+      if (q.question_type === 'fill_blank' && !(q.correct_answer || '').trim()) {
+        setCurrentQIdx(i); return `${n}: enter the expected answer`;
+      }
+    }
+    return null;
+  };
+
   const buildPayload = () => ({
-    title:              form.title.trim() || 'Lesson Assessment',
-    instructions:       form.instructions || undefined,
+    title:              form.title.trim(),
+    instructions:       form.instructions || null,
     assessment_type:    form.assessment_type,
     lesson_id:          lessonId,
     course_id:          courseId,
-    total_marks:        form.total_marks,
-    pass_mark:          form.pass_mark,
-    max_attempts:       form.max_attempts,
-    time_limit_minutes: form.time_limit_minutes || undefined,
-    due_date:           form.due_date || undefined,
+    total_marks:        totalMarks,
+    pass_mark:          Math.min(100, Math.max(0, Number(form.pass_mark) || 0)),
+    max_attempts:       Math.max(1, Number(form.max_attempts) || 1),
+    time_limit_minutes: Number(form.time_limit_minutes) > 0 ? Number(form.time_limit_minutes) : null,
+    due_date:           form.due_date ? new Date(`${form.due_date}T23:59:59`).toISOString() : null,
     shuffle_questions:  form.shuffle_questions,
     show_answers_after: form.show_answers_after,
     is_auto_graded:     form.is_auto_graded,
-    questions: questions.map((q, i) => ({
-      body:           q.body,
-      question_type:  q.question_type,
-      marks:          q.marks,
-      partial_credit: q.partial_credit,
-      order_index:    i,
-      options:        q.question_type === 'mcq' ? q.options : undefined,
-      correct_answer: q.question_type !== 'mcq' ? q.correct_answer : undefined,
-      explanation:    q.explanation || undefined,
-    })),
+    questions:          questions.map(buildQuestion),
   });
- 
+
   /* ── Save ── */
   const save = async () => {
-    if (!form.title.trim())     { toast.error('Title is required'); return; }
-    if (questions.length === 0) { toast.error('Add at least one question'); return; }
+    const problem = validate();
+    if (problem) { toast.error(problem); return; }
     setSaving(true);
     try {
       if (editId) {
-        await assessmentsApi.update(editId, buildPayload());
+        await assessmentsApi.update(editId, buildPayload());   // sends the full question list: add / edit / delete in one go
       } else {
         await assessmentsApi.create(buildPayload());
       }
@@ -739,10 +806,10 @@ export function LessonAssessmentPanel({
       setOpen(false);
       load();
     } catch (e: any) {
-      toast.error(e.response?.data?.detail || 'Save failed');
+      toast.error(apiError(e, 'Save failed'));
     } finally { setSaving(false); }
   };
- 
+
   /* ── Delete ── */
   const del = async (id: number) => {
     if (!window.confirm('Remove this assessment?')) return;
@@ -750,7 +817,7 @@ export function LessonAssessmentPanel({
       await assessmentsApi.delete(id);
       toast.success('Assessment removed');
       load();
-    } catch { toast.error('Failed to remove'); }
+    } catch (e: any) { toast.error(apiError(e, 'Failed to remove')); }
   };
  
   /* ── AI generate ── */
@@ -767,6 +834,8 @@ export function LessonAssessmentPanel({
       });
       const generated = (r.data.questions || []).map((q: any) => ({
         ...q,
+        id: undefined,
+        correct_answer: q.correct_answer ?? '',
         options: q.options || [{ text: '', is_correct: false }, { text: '', is_correct: false }],
       }));
       setQuestions(prev => {
@@ -774,8 +843,8 @@ export function LessonAssessmentPanel({
         setCurrentQIdx(prev.length); // jump to first new question
         return next;
       });
-      toast.success(`${generated.length} questions generated!`);
-    } catch { toast.error('AI generation failed'); }
+      toast.success(`${generated.length} questions added — review them, then click Update to save.`);
+    } catch (e: any) { toast.error(apiError(e, 'AI generation failed')); }
     finally { setGenerating(false); }
   };
  
@@ -789,21 +858,23 @@ export function LessonAssessmentPanel({
         </span>
         <select className="form-select form-select-sm" style={{ width: 170 }}
           value={q.question_type}
-          onChange={e => updateQuestion(qi, { question_type: e.target.value })}>
+          onChange={e => changeType(qi, e.target.value)}>
           {Object.entries(AQTYPE_LABELS).map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
         <input type="number" className="form-control form-control-sm" style={{ width: 65 }}
-          min={1} value={q.marks} title="Marks"
+          min={0.5} step={0.5} value={q.marks} title="Marks"
           onChange={e => updateQuestion(qi, { marks: Number(e.target.value) })} />
         <span className="text-muted small">mark{q.marks !== 1 ? 's' : ''}</span>
-        <label className="d-flex align-items-center gap-1 mb-0 ms-auto"
-          style={{ cursor: 'pointer', fontSize: '0.75rem' }}>
-          <input type="checkbox" checked={q.partial_credit}
-            onChange={e => updateQuestion(qi, { partial_credit: e.target.checked })} />
-          Partial credit
-        </label>
+        {q.question_type === 'multi_select' && (
+          <label className="d-flex align-items-center gap-1 mb-0 ms-auto"
+            style={{ cursor: 'pointer', fontSize: '0.75rem' }}>
+            <input type="checkbox" checked={!!q.partial_credit}
+              onChange={e => updateQuestion(qi, { partial_credit: e.target.checked })} />
+            Partial credit
+          </label>
+        )}
         <button className="btn btn-sm btn-outline-danger" onClick={() => removeQuestion(qi)}>
           <i className="bi bi-trash" />
         </button>
@@ -816,11 +887,12 @@ export function LessonAssessmentPanel({
         style={{ fontSize: '0.82rem', resize: 'vertical' }} />
  
       {/* MCQ options */}
-      {q.question_type === 'mcq' && (
+      {(q.question_type === 'mcq' || q.question_type === 'multi_select') && (
         <div className="quiz-options-editor">
           {(q.options || []).map((opt: any, oi: number) => (
             <div key={oi} className="d-flex align-items-center gap-2 mb-1">
-              <input type="checkbox" checked={opt.is_correct} title="Correct answer"
+              <input type={q.question_type === 'mcq' ? 'radio' : 'checkbox'} name={`q${qi}-correct`}
+                checked={!!opt.is_correct} title="Correct answer"
                 onChange={e => updateOption(qi, oi, { is_correct: e.target.checked })} />
               <input className="form-control form-control-sm"
                 placeholder={`Option ${oi + 1}`} value={opt.text}
@@ -845,7 +917,7 @@ export function LessonAssessmentPanel({
       {q.question_type === 'true_false' && (
         <div className="d-flex gap-2 mb-2">
           <select className="form-select form-select-sm" style={{ width: 120 }}
-            value={q.correct_answer || 'True'}
+            value={String(q.correct_answer || 'True').toLowerCase() === 'false' ? 'False' : 'True'}
             onChange={e => updateQuestion(qi, { correct_answer: e.target.value })}>
             <option value="True">True</option>
             <option value="False">False</option>
@@ -862,12 +934,12 @@ export function LessonAssessmentPanel({
           onChange={e => updateQuestion(qi, { correct_answer: e.target.value })} />
       )}
  
-      {/* Essay — no correct_answer field */}
+      {/* Essay — optional model answer guides the AI / tutor */}
       {q.question_type === 'essay' && (
-        <div className="text-muted small mb-2" style={{ fontSize: '0.78rem' }}>
-          <i className="bi bi-info-circle me-1" />
-          Essay answers are graded by AI or tutor.
-        </div>
+        <textarea className="form-control form-control-sm mb-2" rows={2}
+          placeholder="Model answer / marking guide (optional — graded by AI or tutor)…"
+          value={q.correct_answer || ''} style={{ fontSize: '0.8rem', resize: 'vertical' }}
+          onChange={e => updateQuestion(qi, { correct_answer: e.target.value })} />
       )}
  
       {/* Explanation */}
@@ -927,7 +999,7 @@ export function LessonAssessmentPanel({
                 </span>
               </div>
               <span className="text-muted" style={{ fontSize: '0.72rem' }}>
-                {a.questions_count ?? 0}q · {a.total_marks}pts
+                {a.questions_count ?? 0}q · {a.total_marks}pts · pass {a.pass_mark}%
               </span>
               <button className="btn btn-sm btn-outline-secondary p-0 px-2"
                 title="Edit" onClick={() => startEdit(a)}>
@@ -986,13 +1058,12 @@ export function LessonAssessmentPanel({
  
             <div className="col-4">
               <label className="form-label fw-600 small mb-1">Total Marks</label>
-              <input type="number" className="form-control form-control-sm" min={1}
-                value={form.total_marks}
-                onChange={e => setForm(p => ({ ...p, total_marks: Number(e.target.value) }))} />
+              <input type="number" className="form-control form-control-sm" readOnly
+                value={totalMarks} title="Sum of all question marks" />
             </div>
             <div className="col-4">
-              <label className="form-label fw-600 small mb-1">Pass Mark</label>
-              <input type="number" className="form-control form-control-sm" min={0}
+              <label className="form-label fw-600 small mb-1">Pass Mark (%)</label>
+              <input type="number" className="form-control form-control-sm" min={0} max={100}
                 value={form.pass_mark}
                 onChange={e => setForm(p => ({ ...p, pass_mark: Number(e.target.value) }))} />
             </div>

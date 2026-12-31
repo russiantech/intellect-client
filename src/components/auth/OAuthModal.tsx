@@ -50,7 +50,7 @@ export default function OAuthModal({ isOpen, providerName, iframeRef, onClose }:
           width: '100%',
           maxWidth: '480px',
           height: 'min(640px, calc(100vh - 2rem))',
-          background: '#fff',
+          background: 'var(--card-bg)',
           borderRadius: 'clamp(0px, 2vw, 12px)',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           display: 'flex',
@@ -139,7 +139,7 @@ export default function OAuthModal({ isOpen, providerName, iframeRef, onClose }:
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              background: '#fff',
+              background: 'var(--card-bg)',
               transition: 'opacity 0.3s',
               pointerEvents: 'none',
             }}

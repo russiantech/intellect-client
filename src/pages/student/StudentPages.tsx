@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { enrollmentsApi, assessmentsApi } from '@/services/api';
 import { Enrollment, Certificate, AssessmentSubmission } from '@/types';
-import { Spinner, Empty, CertCard, PageTitle, StatusBadge } from '@/components/shared/index';
+import toast from 'react-hot-toast';
+import { Spinner, Empty, CertCard, PageTitle, StatusBadge, Modal } from '@/components/shared/index';
+import { SubmissionResult, SubmissionBadge } from '@/components/assessments/SubmissionResult';
+import { apiError } from '@/utils/apiError';
 
 // ── MY COURSES ───────────────────────────────────
 export function MyCourses() {
@@ -93,44 +96,99 @@ export function MyCertificates() {
 
 // ── MY ASSESSMENTS ───────────────────────────────
 export function MyAssessments() {
-  const [submissions, setSubmissions] = useState<AssessmentSubmission[]>([]);
+  const [submissions, setSubmissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [detail, setDetail] = useState<any | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [available, setAvailable] = useState<any[]>([]);
 
-  useEffect(() => { assessmentsApi.mySubmissions().then(r => setSubmissions(r.data || [])).finally(() => setLoading(false)); }, []);
+  useEffect(() => {
+    Promise.all([
+      assessmentsApi.mySubmissions().then(r => setSubmissions(r.data || [])),
+      assessmentsApi.available().then(r => setAvailable(r.data || [])).catch(() => setAvailable([])),
+    ])
+      .catch(e => setError(apiError(e, 'Could not load your assessments')))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const open = async (id: number) => {
+    setDetailLoading(true); setDetail({ id });
+    try { setDetail((await assessmentsApi.getSubmission(id)).data); }
+    catch (e) { toast.error(apiError(e, 'Could not load result')); setDetail(null); }
+    finally { setDetailLoading(false); }
+  };
+
+  // one summary line per assessment: best score + attempts
+  const best: Record<number, number> = {};
+  submissions.forEach(s => { if (s.percentage != null) best[s.assessment_id] = Math.max(best[s.assessment_id] ?? 0, s.percentage); });
 
   return (
     <div className="fade-in">
-      <PageTitle title="My Assessments" subtitle="Your quiz and assessment history" crumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Assessments' }]} />
-      {loading ? <Spinner /> : submissions.length === 0 ? (
-        <Empty icon="bi-clipboard-check" title="No assessments yet" subtitle="Assessments will appear here once you start a course." />
+      <PageTitle title="My Assessments" subtitle="Track your quizzes, homework and exams" crumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Assessments' }]} />
+      {!loading && !error && available.length > 0 && (
+        <div className="mb-4">
+          <h6 className="fw-700 mb-2">Available to take</h6>
+          <div className="row g-3">
+            {available.map(a => {
+              const m = a.my || {};
+              const status = m.passed ? `Passed · best ${Math.round(m.best_percentage ?? 0)}%`
+                : m.attempts_used ? `Best ${Math.round(m.best_percentage ?? 0)}% · ${m.attempts_used}/${a.max_attempts} attempts`
+                : m.past_due ? 'Past due' : 'Not started';
+              return (
+                <div className="col-12 col-md-6 col-xl-4" key={a.id}>
+                  <div className="card p-3 h-100 d-flex flex-column">
+                    <div className="d-flex justify-content-between align-items-start gap-2">
+                      <div className="fw-700" style={{ fontSize: '0.9rem' }}>{a.title}</div>
+                      <span className="badge bg-primary-light text-primary" style={{ fontSize: '0.68rem', textTransform: 'capitalize' }}>{a.assessment_type}</span>
+                    </div>
+                    <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>{a.course_title}{a.lesson_title ? ` · ${a.lesson_title}` : ''}</div>
+                    <div className="text-muted mt-2" style={{ fontSize: '0.75rem' }}>
+                      {a.questions_count} questions · {a.total_marks} marks · pass {a.pass_mark}%{a.time_limit_minutes ? ` · ${a.time_limit_minutes} min` : ''}
+                      {a.due_date && <><br />Due {new Date(a.due_date).toLocaleDateString()}</>}
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center mt-auto pt-3">
+                      <span style={{ fontSize: '0.75rem' }} className={m.passed ? 'text-success fw-600' : 'text-muted'}>{status}</span>
+                      <Link to={`/my-assessments/${a.id}/take`} className={`btn btn-sm ${m.can_attempt ? 'btn-primary' : 'btn-outline-secondary'}`}>
+                        {m.can_attempt ? (m.attempts_used ? 'Retake' : 'Start') : 'View'}
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {!loading && !error && submissions.length > 0 && <h6 className="fw-700 mb-2">My attempts</h6>}
+      {loading ? <Spinner /> : error ? <div className="alert alert-danger">{error}</div> : submissions.length === 0 ? (
+        available.length === 0 ? <Empty icon="bi-clipboard-check" title="No assessments yet" subtitle="Assessments added to the lessons of courses you are enrolled in will appear here." /> : null
       ) : (
         <div className="card overflow-hidden">
           <div className="table-responsive">
             <table className="table mb-0">
-              <thead>
-                <tr><th>Assessment</th><th>Type</th><th>Score</th><th>Status</th><th>Submitted</th><th></th></tr>
-              </thead>
+              <thead><tr><th>Assessment</th><th>Type</th><th>Score</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
               <tbody>
                 {submissions.map(s => (
                   <tr key={s.id}>
-                    <td><span className="fw-600" style={{ fontSize: '0.875rem' }}>{s.assessment?.title}</span><br /><span className="text-muted" style={{ fontSize: '0.72rem' }}>Attempt {s.attempt_number}</span></td>
-                    <td><span className="badge bg-primary-light text-primary" style={{ fontSize: '0.7rem', textTransform: 'capitalize' }}>{s.assessment?.assessment_type}</span></td>
                     <td>
-                      {s.score !== undefined && s.score !== null ? (
+                      <span className="fw-600" style={{ fontSize: '0.875rem' }}>{s.assessment_title}</span><br />
+                      <span className="text-muted" style={{ fontSize: '0.72rem' }}>Attempt {s.attempt_number}{best[s.assessment_id] != null && ` · best ${Math.round(best[s.assessment_id])}%`}</span>
+                    </td>
+                    <td><span className="badge bg-primary-light text-primary" style={{ fontSize: '0.7rem', textTransform: 'capitalize' }}>{s.assessment_type}</span></td>
+                    <td>
+                      {s.score != null ? (
                         <div>
-                          <span className={`fw-700 ${(s.passed) ? 'text-success' : 'text-danger'}`}>{s.percentage?.toFixed(0)}%</span>
-                          <span className="text-muted" style={{ fontSize: '0.72rem' }}> ({s.score}/{s.assessment?.total_marks})</span>
+                          <span className={`fw-700 ${s.passed === true ? 'text-success' : s.passed === false ? 'text-danger' : ''}`}>{Math.round(s.percentage ?? 0)}%</span>
+                          <span className="text-muted" style={{ fontSize: '0.72rem' }}> ({s.score}/{s.max_score})</span>
                         </div>
                       ) : <span className="text-muted">—</span>}
                     </td>
-                    <td>
-                      <span className={`badge ${s.status === 'graded' || s.status === 'reviewed' ? s.passed ? 'bg-success' : 'bg-danger' : 'bg-warning text-dark'}`} style={{ fontSize: '0.7rem' }}>
-                        {s.status === 'graded' && s.passed ? 'Passed' : s.status === 'graded' && !s.passed ? 'Failed' : s.status === 'reviewed' ? 'Reviewed' : 'Submitted'}
-                      </span>
-                    </td>
+                    <td><SubmissionBadge sub={s} /></td>
                     <td style={{ fontSize: '0.8rem' }}>{s.submitted_at ? new Date(s.submitted_at).toLocaleDateString() : '—'}</td>
-                    <td>
-                      {s.id && <Link to={`/my-assessments/${s.id}`} className="btn btn-sm btn-outline-primary">View</Link>}
+                    <td className="text-nowrap">
+                      <button className="btn btn-sm btn-outline-primary me-1" onClick={() => open(s.id)}>Details</button>
+                      <Link to={`/my-assessments/${s.assessment_id}/take`} className="btn btn-sm btn-outline-secondary">Open</Link>
                     </td>
                   </tr>
                 ))}
@@ -139,6 +197,9 @@ export function MyAssessments() {
           </div>
         </div>
       )}
+      <Modal show={!!detail} onClose={() => setDetail(null)} title={detail?.assessment_title || 'Result'}>
+        {detailLoading || !detail?.status ? <Spinner /> : <SubmissionResult sub={detail} />}
+      </Modal>
     </div>
   );
 }

@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
+import api from '@/services/api';
 import toast from 'react-hot-toast';
 import { payoutsApi } from '@/services/api';
 import { Spinner, Empty, PageTitle } from '@/components/shared/index';
 
 const naira = (n: number) => `₦${(n || 0).toLocaleString('en-NG')}`;
 const errMsg = (e: any, fb: string) => { const d = e.response?.data?.detail; return typeof d === 'string' ? d : fb; };
+const CHANNELS: [string, string][] = [['bank_transfer', 'Bank transfer'], ['ussd', 'USSD'], ['mobile_money', 'Mobile money'], ['cash', 'Cash'],
+  ['cheque', 'Cheque'], ['paystack_dashboard', 'Paystack dashboard'], ['other', 'Other']];
+const STATUS_LABEL: Record<string, string> = { awaiting_manual: 'Awaiting disbursement', manual_processing: 'Being processed manually', held: 'Needs review',
+  processing: 'Processing', paid: 'Paid', failed: 'Failed', rejected: 'Rejected' };
 type Tab = 'payouts' | 'refunds' | 'rules';
 
 const FIELDS: { key: string; label: string; hint: string; step?: number }[] = [
@@ -33,6 +38,14 @@ export default function AdminPayouts() {
   const [status, setStatus] = useState('held');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pay, setPay] = useState<any>(null);            // payout open in the manual-disbursement modal
+  const [form, setForm] = useState({ channel: 'bank_transfer', reference: '', comment: '' });
+  const [events, setEvents] = useState<any[]>([]);
+  const openPay = (p: any) => { setPay(p); setForm({ channel: p.channel || 'bank_transfer', reference: '', comment: '' }); setEvents([]);
+    payoutsApi.adminEvents(p.id).then(r => setEvents(r.data || [])).catch(() => {}); };
+  const closePay = () => setPay(null);
+  const run = async (fn: () => Promise<any>, ok: string) => { setBusy(true);
+    try { await fn(); toast.success(ok); closePay(); load(); } catch (e: any) { toast.error(errMsg(e, 'Failed')); } finally { setBusy(false); } };
 
   const load = () => {
     setLoading(true);
@@ -68,8 +81,10 @@ export default function AdminPayouts() {
       {loading ? <Spinner /> : tab === 'payouts' ? (<>
         <div className="d-flex gap-2 mb-3 flex-wrap">
           <select className="form-select" style={{ maxWidth: 200 }} value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="held">Needs review</option><option value="processing">Processing</option><option value="paid">Paid</option><option value="failed">Failed</option><option value="rejected">Rejected</option><option value="">All</option></select>
+            <option value="manual">Awaiting manual payment</option><option value="held">Needs review</option><option value="processing">Processing</option><option value="paid">Paid</option><option value="failed">Failed</option><option value="rejected">Rejected</option><option value="">All</option></select>
           <button className="btn btn-outline-primary" onClick={() => act(() => payoutsApi.adminRunAuto(), 'Auto-payout run finished')}>Run auto-payouts now</button>
+          <button className="btn btn-outline-secondary" onClick={async () => { try { const r = await api.get('/payouts/admin/export.csv', { params: status ? { status } : {}, responseType: 'blob' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(r.data); a.download = 'payouts.csv'; a.click(); URL.revokeObjectURL(a.href); } catch { toast.error('Export failed'); } }}><i className="bi bi-download me-1" />Export CSV</button>
         </div>
         {rows.length === 0 ? <Empty icon="bi-cash-stack" title="Nothing here" /> : (
           <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0" style={{ fontSize: '0.85rem' }}>
@@ -77,8 +92,11 @@ export default function AdminPayouts() {
             <tbody>{rows.map(p => (
               <tr key={p.id}><td>{p.user.name || p.user.username}</td><td>{naira(p.amount)}</td><td className="text-muted">{p.bank}</td>
                 <td>{(p.refund_rate * 100).toFixed(1)}%</td>
-                <td>{p.status}{p.hold_reason && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.hold_reason}</div>}</td>
+                <td>{STATUS_LABEL[p.status] || p.status}{p.channel && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{CHANNELS.find(c => c[0] === p.channel)?.[1] || p.channel}{p.channel_reference ? ` · ${p.channel_reference}` : ''}</div>}{p.hold_reason && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.hold_reason}</div>}</td>
                 <td className="text-end text-nowrap">
+                  {['awaiting_manual', 'manual_processing'].includes(p.status) &&
+                    <button className="btn btn-sm btn-primary me-1" onClick={() => openPay(p)}>Process</button>}
+                  <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => openPay(p)}>Details</button>
                   {p.status === 'held' && <>
                     <button className="btn btn-sm btn-primary me-1" onClick={() => act(() => payoutsApi.adminApprove(p.id), 'Approved and sent')}>Approve</button>
                     <button className="btn btn-sm btn-outline-danger me-1" onClick={() => act(() => payoutsApi.adminReject(p.id, 'Rejected after review'), 'Rejected')}>Reject</button></>}
@@ -95,6 +113,15 @@ export default function AdminPayouts() {
                 <td className="text-end"><button className="btn btn-sm btn-outline-danger" onClick={() => refund(p)}>{p.within_window ? 'Refund' : 'Refund (override)'}</button></td></tr>))}</tbody></table></div></div>)
       ) : cfg && (
         <div className="card p-3 p-md-4" style={{ maxWidth: 760 }}>
+          <div className="mb-3"><label className="form-label small fw-600 mb-1">Disbursement mode</label>
+            <select className="form-select" style={{ maxWidth: 320 }} value={cfg.payout_mode || 'auto'} onChange={e => setCfg((c: any) => ({ ...c, payout_mode: e.target.value }))}>
+              <option value="auto">Automatic — send through Paystack</option><option value="manual">Manual — every payout is queued for an admin</option></select>
+            <div className="form-text">Even in automatic mode, payouts Paystack refuses (e.g. starter business accounts) are queued for manual payment instead of failing.</div></div>
+          <div className="form-check form-switch mb-3">
+            <input id="courseAuto" className="form-check-input" type="checkbox" checked={!!cfg.course_auto_approve} onChange={e => setCfg((c: any) => ({ ...c, course_auto_approve: e.target.checked }))} />
+            <label htmlFor="courseAuto" className="form-check-label fw-600">Auto-approve courses that pass review</label>
+            <div className="text-muted small">When on, a submitted course that the review agent finds complete is published automatically. Courses with blocking issues always wait for an admin.</div>
+          </div>
           <div className="form-check form-switch mb-3">
             <input id="autoOn" className="form-check-input" type="checkbox" checked={!!cfg.auto_payouts_enabled} onChange={e => setCfg((c: any) => ({ ...c, auto_payouts_enabled: e.target.checked }))} />
             <label htmlFor="autoOn" className="form-check-label fw-600">Automatic payouts enabled</label>
@@ -109,6 +136,42 @@ export default function AdminPayouts() {
           <div className="mt-3"><button className="btn btn-primary" disabled={busy} onClick={saveRules}>{busy ? 'Saving…' : 'Save rules'}</button></div>
         </div>
       )}
+      {pay && (
+        <div className="modal d-block" style={{ background: 'rgba(0,0,0,.5)' }} onClick={closePay}>
+          <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable" onClick={e => e.stopPropagation()}>
+            <div className="modal-content">
+              <div className="modal-header"><h5 className="modal-title">Payout #{pay.id} · {naira(pay.amount)}</h5><button className="btn-close" onClick={closePay} /></div>
+              <div className="modal-body" style={{ fontSize: '0.88rem' }}>
+                <div className="mb-3"><div className="fw-600">{pay.user.name || pay.user.username}</div>
+                  <div className="text-muted">{pay.user.email}</div>
+                  {pay.bank_details && <div className="mt-2 p-2 rounded" style={{ background: 'var(--hover-bg)' }}>
+                    <div>{pay.bank_details.bank_name}</div><div className="fw-600">{pay.bank_details.account_number}</div><div>{pay.bank_details.account_name}</div></div>}
+                  <div className="mt-2">Status: <b>{STATUS_LABEL[pay.status] || pay.status}</b></div>
+                  {pay.hold_reason && <div className="text-muted">{pay.hold_reason}</div>}</div>
+                {['awaiting_manual', 'manual_processing'].includes(pay.status) && (<>
+                  <div className="fw-600 mb-2">Have you made this payment?</div>
+                  <label className="form-label small mb-1">Payment channel</label>
+                  <select className="form-select mb-2" value={form.channel} onChange={e => setForm(f => ({ ...f, channel: e.target.value }))}>
+                    {CHANNELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                  <label className="form-label small mb-1">Transaction reference <span className="text-muted">(optional — generated if empty)</span></label>
+                  <input className="form-control mb-2" value={form.reference} onChange={e => setForm(f => ({ ...f, reference: e.target.value }))} />
+                  <label className="form-label small mb-1">Comment <span className="text-muted">(optional — generated if empty)</span></label>
+                  <textarea className="form-control" rows={2} value={form.comment} onChange={e => setForm(f => ({ ...f, comment: e.target.value }))} /></>)}
+                {pay.status === 'paid' && pay.channel && <div className="mb-2">Paid via <b>{CHANNELS.find(c => c[0] === pay.channel)?.[1] || pay.channel}</b>{pay.channel_reference && <> · ref <b>{pay.channel_reference}</b></>}
+                  {pay.admin_comment && <div className="text-muted">{pay.admin_comment}</div>}</div>}
+                {events.length > 0 && <div className="mt-3"><div className="fw-600 mb-1">Audit trail</div>
+                  {events.map(e => <div key={e.id} className="text-muted" style={{ fontSize: '0.78rem' }}>{new Date(e.created_at).toLocaleString('en-NG')} · {e.action.replace(/_/g, ' ')}{e.actor ? ` · ${e.actor}` : ''}{e.channel ? ` · ${e.channel}` : ''}{e.comment ? ` — ${e.comment}` : ''}</div>)}</div>}
+              </div>
+              <div className="modal-footer">
+                {['awaiting_manual', 'manual_processing'].includes(pay.status) ? (<>
+                  <button className="btn btn-outline-danger me-auto" disabled={busy} onClick={() => { const r = window.prompt('Why could the payment not be made? (optional)') ; if (r !== null) run(() => payoutsApi.adminManualFail(pay.id, r || undefined), 'Marked as failed — funds returned to the creator'); }}>Not paid</button>
+                  {pay.status === 'awaiting_manual' && <button className="btn btn-outline-secondary" disabled={busy} onClick={() => run(() => payoutsApi.adminManualStart(pay.id), 'Marked as in progress')}>Start processing</button>}
+                  <button className="btn btn-primary" disabled={busy} onClick={() => run(() => payoutsApi.adminManualConfirm(pay.id, { channel: form.channel, reference: form.reference || undefined, comment: form.comment || undefined }), 'Payment recorded')}>Yes, payment made</button></>
+                ) : <button className="btn btn-secondary" onClick={closePay}>Close</button>}
+              </div>
+            </div>
+          </div>
+        </div>)}
     </div>
   );
 }

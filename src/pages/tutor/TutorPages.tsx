@@ -6,6 +6,8 @@ import { adminApi, assessmentsApi, coursesApi } from '@/services/api';
 import { Schedule, AssessmentSubmission } from '@/types';
 import { Spinner, Empty, PageTitle, Avatar, StatusBadge, Modal } from '@/components/shared/index';
 import { useAuth } from '@/context/AuthContext';
+import { SubmissionBadge } from '@/components/assessments/SubmissionResult';
+import { apiError } from '@/utils/apiError';
 
 // ── TUTOR DASHBOARD ───────────────────────────────
 export function TutorDashboard() {
@@ -109,69 +111,106 @@ export function TutorSchedules() {
 
 // ── TUTOR ASSESSMENTS (grade submissions) ─────────
 export function TutorAssessments() {
-  const [submissions, setSubmissions] = useState<AssessmentSubmission[]>([]);
+  const [submissions, setSubmissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [grading, setGrading] = useState<{ sub: AssessmentSubmission | null; show: boolean }>({ sub: null, show: false });
-  const [gradeForm, setGradeForm] = useState({ score: 0, tutor_feedback: '' });
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<'all' | 'reviewing'>('reviewing');
+  const [grading, setGrading] = useState<any | null>(null);       // full submission with result_detail
+  const [scores, setScores] = useState<Record<number, { score: number; feedback: string }>>({});
+  const [overall, setOverall] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    // Get all ungraded submissions for tutor's courses
-    // For now fetch from all
-    assessmentsApi.mySubmissions().then(r => setSubmissions(r.data || [])).finally(() => setLoading(false));
-  }, []);
+  const load = () => {
+    setLoading(true);
+    assessmentsApi.staffSubmissions(filter === 'reviewing' ? { status: 'reviewing' } : {})
+      .then(r => { setSubmissions(r.data || []); setError(''); })
+      .catch(e => setError(apiError(e, 'Could not load submissions')))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, [filter]);                                     // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleGrade = async () => {
-    if (!grading.sub) return;
+  const openGrade = async (s: any) => {
+    try {
+      const full = (await assessmentsApi.getSubmission(s.id)).data;
+      const init: Record<number, { score: number; feedback: string }> = {};
+      (full.result_detail || []).forEach((r: any) => {
+        init[r.question_id] = { score: r.points_earned ?? 0, feedback: r.tutor_feedback || r.ai_feedback || '' };
+      });
+      setScores(init); setOverall(full.tutor_feedback || ''); setGrading(full);
+    } catch (e) { toast.error(apiError(e, 'Could not open submission')); }
+  };
+
+  const save = async () => {
+    if (!grading) return;
     setSaving(true);
     try {
-      await assessmentsApi.grade({ submission_id: grading.sub.id, ...gradeForm });
+      await assessmentsApi.grade({
+        submission_id: grading.id,
+        overall_feedback: overall,
+        answers: (grading.result_detail || []).map((r: any) => ({
+          question_id: r.question_id,
+          score: Math.max(0, Math.min(Number(scores[r.question_id]?.score) || 0, r.max_points)),
+          feedback: scores[r.question_id]?.feedback || '',
+        })),
+      });
       toast.success('Submission graded!');
-      setGrading({ sub: null, show: false });
-      setSubmissions(prev => prev.map(s => s.id === grading.sub!.id ? { ...s, status: 'reviewed', score: gradeForm.score, tutor_feedback: gradeForm.tutor_feedback } : s));
-    } catch { toast.error('Grading failed'); }
+      setGrading(null); load();
+    } catch (e) { toast.error(apiError(e, 'Grading failed')); }
     finally { setSaving(false); }
   };
 
   return (
     <div className="fade-in">
       <PageTitle title="Assessments" subtitle="Review and grade student submissions" />
-      {loading ? <Spinner /> : submissions.length === 0 ? <Empty icon="bi-clipboard-check" title="No submissions to grade" /> : (
-        <>
-          <div className="card overflow-hidden">
+      <div className="d-flex gap-2 mb-3">
+        <button className={`btn btn-sm ${filter === 'reviewing' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('reviewing')}>Needs grading</button>
+        <button className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('all')}>All submissions</button>
+      </div>
+      {loading ? <Spinner /> : error ? <div className="alert alert-danger">{error}</div> : submissions.length === 0 ? <Empty icon="bi-clipboard-check" title={filter === 'reviewing' ? 'Nothing waiting for grading' : 'No submissions yet'} /> : (
+        <div className="card overflow-hidden">
+          <div className="table-responsive">
             <table className="table mb-0">
               <thead><tr><th>Assessment</th><th>Student</th><th>Attempt</th><th>Score</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {submissions.map(s => (
                   <tr key={s.id}>
-                    <td><span className="fw-600" style={{ fontSize: '0.875rem' }}>{s.assessment?.title}</span></td>
-                    <td><span style={{ fontSize: '0.8rem' }}>ID #{s.id}</span></td>
+                    <td><span className="fw-600" style={{ fontSize: '0.875rem' }}>{s.assessment_title}</span></td>
+                    <td style={{ fontSize: '0.8rem' }}>{s.student_name}<br /><span className="text-muted" style={{ fontSize: '0.7rem' }}>{s.student_email}</span></td>
                     <td style={{ fontSize: '0.8rem' }}>{s.attempt_number}</td>
-                    <td>{s.score !== null && s.score !== undefined ? <span className={`fw-700 ${s.passed ? 'text-success' : 'text-danger'}`}>{s.percentage?.toFixed(0)}%</span> : <span className="text-muted">—</span>}</td>
-                    <td><StatusBadge status={s.status} /></td>
-                    <td>
-                      <button className="btn btn-sm btn-outline-primary" onClick={() => { setGrading({ sub: s, show: true }); setGradeForm({ score: s.score || 0, tutor_feedback: s.tutor_feedback || '' }); }}>
-                        {s.status === 'reviewed' ? 'Edit Grade' : 'Grade'}
-                      </button>
-                    </td>
+                    <td>{s.score != null ? <span className={`fw-700 ${s.passed === true ? 'text-success' : s.passed === false ? 'text-danger' : ''}`}>{Math.round(s.percentage ?? 0)}%</span> : <span className="text-muted">—</span>}</td>
+                    <td><SubmissionBadge sub={s} /></td>
+                    <td><button className="btn btn-sm btn-outline-primary" onClick={() => openGrade(s)}>{s.status === 'returned' ? 'Edit grade' : 'Grade'}</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <Modal show={grading.show} onClose={() => setGrading({ sub: null, show: false })} title="Grade Submission"
-            footer={<div className="d-flex gap-2 ms-auto"><button className="btn btn-outline-secondary" onClick={() => setGrading({ sub: null, show: false })}>Cancel</button><button className="btn btn-primary" onClick={handleGrade} disabled={saving}>{saving ? <span className="spinner-border spinner-border-sm me-1" /> : null}Save Grade</button></div>}>
-            <div className="mb-3">
-              <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Score (out of {grading.sub?.assessment?.total_marks || 100})</label>
-              <input type="number" className="form-control" min={0} max={grading.sub?.assessment?.total_marks || 100} value={gradeForm.score} onChange={e => setGradeForm(p => ({ ...p, score: Number(e.target.value) }))} />
-            </div>
-            <div>
-              <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Feedback for Student</label>
-              <textarea className="form-control" rows={4} placeholder="Provide constructive feedback…" value={gradeForm.tutor_feedback} onChange={e => setGradeForm(p => ({ ...p, tutor_feedback: e.target.value }))} />
-            </div>
-          </Modal>
-        </>
+        </div>
       )}
+      <Modal show={!!grading} onClose={() => setGrading(null)} title={`Grade: ${grading?.assessment_title || ''}`}
+        footer={<div className="d-flex gap-2 ms-auto"><button className="btn btn-outline-secondary" onClick={() => setGrading(null)}>Cancel</button><button className="btn btn-primary" onClick={save} disabled={saving}>{saving && <span className="spinner-border spinner-border-sm me-1" />}Save grade</button></div>}>
+        {(grading?.result_detail || []).map((r: any, i: number) => (
+          <div key={r.question_id} className="mb-3 p-3 rounded-3" style={{ border: '1px solid var(--border)' }}>
+            <div className="fw-600" style={{ fontSize: '0.85rem' }}>{i + 1}. {r.body}</div>
+            <div className="my-1" style={{ fontSize: '0.8rem' }}><span className="text-muted">Answer: </span>{r.response || <em className="text-muted">No answer</em>}</div>
+            {r.correct_answer && <div className="text-muted" style={{ fontSize: '0.75rem' }}>Expected: {r.correct_answer}</div>}
+            <div className="row g-2 mt-1">
+              <div className="col-4 col-md-3">
+                <input type="number" className="form-control form-control-sm" min={0} max={r.max_points} step={0.5}
+                  value={scores[r.question_id]?.score ?? 0}
+                  onChange={e => setScores(p => ({ ...p, [r.question_id]: { ...(p[r.question_id] || { feedback: '' }), score: Number(e.target.value) } }))} />
+                <div className="text-muted" style={{ fontSize: '0.68rem' }}>out of {r.max_points}</div>
+              </div>
+              <div className="col-8 col-md-9">
+                <input className="form-control form-control-sm" placeholder="Feedback (optional)" value={scores[r.question_id]?.feedback || ''}
+                  onChange={e => setScores(p => ({ ...p, [r.question_id]: { ...(p[r.question_id] || { score: 0 }), feedback: e.target.value } }))} />
+              </div>
+            </div>
+          </div>
+        ))}
+        <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Overall feedback for the student</label>
+        <textarea className="form-control" rows={3} value={overall} onChange={e => setOverall(e.target.value)} placeholder="Provide constructive feedback…" />
+      </Modal>
     </div>
   );
 }

@@ -7,65 +7,25 @@
 /* ─── Topic quiz builder trigger ─────────────────────────── */
 .topic-quiz-builder { display: inline-flex; position: relative; }
 
-/* ─── Quiz builder panel (inline dropdown) ────────────────── */
-.quiz-builder-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: min(640px, 96vw);
-  max-height: 80vh;
-  overflow-y: auto;
-  background: var(--surface, #16161f);
-  border: 1px solid var(--border, #2a2a3a);
-  border-radius: 0.85rem;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.45);
-  z-index: 400;
-  padding: 0;
-}
-
-/* Scrollbar */
-.quiz-builder-panel::-webkit-scrollbar { width: 5px; }
-.quiz-builder-panel::-webkit-scrollbar-thumb { background: var(--border, #2a2a3a); border-radius: 5px; }
-
-.quiz-builder-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border, #2a2a3a);
-  position: sticky; top: 0;
-  /* background: var(--surface, #16161f); */
-  z-index: 1;
-}
-
-/* Settings row */
-.quiz-builder-settings {
-  display: flex; gap: 0.75rem; flex-wrap: wrap;
-  padding: 0.85rem 1rem 0.5rem;
-}
-.quiz-builder-settings > div { display: flex; flex-direction: column; }
-
-/* AI gen row */
+/* ─── Quiz builder (rendered inside a modal) ─────────────── */
 .quiz-ai-gen-row {
   display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;
-  padding: 0.6rem 1rem;
-  background: rgba(124,106,247,0.06);
-  border-top: 1px solid var(--border, #2a2a3a);
-  border-bottom: 1px solid var(--border, #2a2a3a);
+  padding: 0.6rem 0.85rem; margin-bottom: 0.75rem;
+  background: var(--primary-light);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
   font-size: 0.8rem;
 }
-
-/* Questions list */
-.quiz-questions-list { padding: 0.75rem 1rem; }
-
+.quiz-questions-list { padding: 0; }
 .quiz-question-editor {
-  border: 1px solid var(--border, #2a2a3a);
+  border: 1px solid var(--border);
   border-radius: 0.65rem;
   padding: 0.85rem;
   margin-bottom: 0.75rem;
-  background: var(--card-bg, #1a1a24);
+  background: var(--card-bg);
 }
-
-/* MCQ options editor */
-.quiz-options-editor { padding-left: 0.5rem; }
+.quiz-options-editor { padding-left: 0.25rem; }
+.quiz-options-editor input[type=radio], .quiz-options-editor input[type=checkbox] { flex-shrink: 0; }
 
 /* ─── Project Brief section ───────────────────────────────── */
 .project-brief-section {
@@ -77,17 +37,9 @@
 
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 640px) {
-  .quiz-builder-panel {
-    position: fixed;
-    top: 10vh; left: 2vw; right: 2vw; width: auto;
-    max-height: 82vh;
-  }
-  .quiz-builder-settings { flex-direction: column; }
-  .quiz-ai-gen-row { flex-wrap: wrap; gap: 0.5rem; }
+  .quiz-ai-gen-row { gap: 0.5rem; }
+  .quiz-ai-gen-row .form-select { flex: 1 1 100%; width: 100% !important; }
 }
-
-
-
 
 /* v2 */
 /* ═══════════════════════════════════════════
@@ -164,7 +116,7 @@
 .step-dot {
   flex: 0 0 auto; /* 🔑 prevents shrinking */
   border: none;
-  background: #f1f3f5;
+  background: var(--surface-2);
   padding: 6px 12px;
   font-size: 0.8rem;
   border-radius: 999px;

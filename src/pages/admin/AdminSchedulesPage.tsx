@@ -1,6 +1,7 @@
 import SessionActions from '@/components/shared/SessionActions';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import SearchSelect from '@/components/shared/SearchSelect';
 import { adminApi, coursesApi, usersApi } from '@/services/api';
 import { Spinner, Empty, PageTitle, Modal } from '@/components/shared/index';
 
@@ -145,10 +146,12 @@ export default function AdminSchedulesPage() {
           </div>
           <div className="col-sm-6">
             <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Related Course</label>
-            <select className="form-select" value={form.course_id} onChange={e => setForm(p => ({ ...p, course_id: e.target.value }))}>
-              <option value="">No specific course</option>
-              {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
+            <SearchSelect placeholder="Search courses…" emptyLabel="No specific course" value={form.course_id}
+              onChange={v => setForm(p => ({ ...p, course_id: String(v) }))}
+              options={courses.map(c => ({ value: c.id, label: c.title }))}
+              onQuery={q => { coursesApi.list({ per_page: 30, status: 'published', search: q || undefined }).then(r => setCourses(prev => {
+                const next = r.data.items || []; const sel = prev.find(c => String(c.id) === String(form.course_id));
+                return sel && !next.some((c: any) => c.id === sel.id) ? [sel, ...next] : next; })).catch(() => {}); }} />
           </div>
           <div className="col-sm-6">
             <label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Assign Tutor</label>

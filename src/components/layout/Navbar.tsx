@@ -179,9 +179,15 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
 
   useEffect(() => {
     if (!user) return;
-    notificationsApi.list({ unread_only: false, per_page: 10 })
+    const pull = () => notificationsApi.list({ unread_only: false, per_page: 10 })
       .then(r => { setNotifs(r.data.items || []); setUnread(r.data.unread_count || 0); })
       .catch(() => {});
+    pull();
+    // keep the bell fresh without hammering the API: every minute while the tab is visible, and when it regains focus
+    const tick = () => { if (document.visibilityState === 'visible') pull(); };
+    const t = window.setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   }, [user]);
 
   useEffect(() => {
@@ -301,9 +307,12 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
             </div>
           </>
         ) : (
-          <div className="d-flex gap-2">
-            <Link to="/auth/signin" className="btn btn-sm btn-outline-primary" style={{ borderRadius: 999 }}>Sign In</Link>
-            <Link to="/auth/signup" className="btn btn-sm btn-primary d-none d-sm-inline-flex" style={{ borderRadius: 999 }}>Get Started</Link>
+          <div className="d-flex align-items-center gap-2 nav-guest-actions">
+            <button className="nav-icon-btn" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme">
+              <i className={`bi ${isDark ? 'bi-sun' : 'bi-moon'}`} />
+            </button>
+            <Link to="/auth/signin" className="btn btn-sm btn-outline-primary nav-guest-btn">Sign In</Link>
+            <Link to="/auth/signup" className="btn btn-sm btn-primary d-none d-sm-inline-flex nav-guest-btn">Get Started</Link>
           </div>
         )}
       </div>

@@ -76,6 +76,7 @@ const AdminPayouts = lazy(() => import('@/pages/admin/AdminPayouts'));
 const VerifyCertificate = lazy(() => import('@/pages/public/VerifyCertificate'));
 const SessionDetail = lazy(() => import('@/pages/learning/SessionDetail'));
 const MySessions = lazy(() => import('@/pages/learning/MySessions'));
+const CalendarPage = lazy(() => import('@/pages/shared/CalendarPage'));
 const LiveRoom = lazy(() => import('@/pages/learning/LiveRoom'));
 const AgenciesPage = lazy(() => import('@/pages/public/Agencies'));
 const AgencyProfilePage = lazy(() => import('@/pages/public/AgencyProfile'));
@@ -204,6 +205,7 @@ export default function App() {
                 <Route path="/creator/students" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorStudents /></ProtectedRoute>} />
                 <Route path="/creator/certificates" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorCertificates /></ProtectedRoute>} />
                 <Route path="/creator/paths" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPaths /></ProtectedRoute>} />
+                <Route path="/creator/discounts" element={<ProtectedRoute roles={['creator','admin','super_admin']}><AdminDiscounts /></ProtectedRoute>} />
                 <Route path="/creator/live" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorLive /></ProtectedRoute>} />
                 <Route path="/creator/plan" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPlan /></ProtectedRoute>} />
                 <Route path="/creator/payouts" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPayouts /></ProtectedRoute>} />
@@ -211,6 +213,7 @@ export default function App() {
                 <Route path="/verify/:number" element={<VerifyCertificate />} />
                 <Route path="/sessions/:id" element={<ProtectedRoute><SessionDetail /></ProtectedRoute>} />
                 <Route path="/sessions" element={<ProtectedRoute><MySessions /></ProtectedRoute>} />
+                <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
                 <Route path="/live/:id" element={<ProtectedRoute><LiveRoom /></ProtectedRoute>} />
                 <Route path="/creator/earnings" element={<Navigate to="/creator/payouts?tab=sales" replace />} />
 

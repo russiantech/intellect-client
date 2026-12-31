@@ -21,7 +21,7 @@
 
 /* Header */
 .pd-header {
-  background: #fff;
+  background: var(--card-bg);
   border-radius: var(--pd-radius);
   padding: 1.5rem;
   margin-bottom: 1rem;
@@ -91,7 +91,7 @@
 
 /* Section cards */
 .pd-section-card {
-  background: #fff;
+  background: var(--card-bg);
   border-radius: var(--pd-radius);
   box-shadow: var(--pd-shadow);
   margin-bottom: 1rem;
@@ -212,7 +212,7 @@
    Sidebar — Enrollment Card
    ════════════════════════════════════════════════════════════════ */
 .pd-enroll-card {
-  background: #fff;
+  background: var(--card-bg);
   border-radius: var(--pd-radius);
   box-shadow: var(--pd-shadow);
   overflow: hidden;
@@ -273,7 +273,7 @@
   padding: 0.5rem 0.75rem;
   border: 1.5px solid var(--border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--card-bg);
   cursor: pointer;
   transition: all 0.15s ease;
   font-size: 0.75rem;
@@ -502,7 +502,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: #fff;
+  background: var(--card-bg);
   border-top: 1px solid var(--border);
   padding: 0.75rem 1rem;
   z-index: 1000;

@@ -101,6 +101,11 @@ export interface TopicContent {
   url?: string;
   body?: string;
   duration_seconds?: number;
+  mime_type?: string;
+  file_size_bytes?: number;
+  allow_download?: boolean;   // instructor opt-in
+  can_download?: boolean;     // allow_download, or the viewer is course staff
+  preview_url?: string | null; // view-only PDF rendering for Office/text files
   order_index: number;
 }
 

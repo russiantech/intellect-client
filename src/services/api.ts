@@ -193,14 +193,17 @@ export const coursesApi = {
   delete:           (id: number)                => api.delete(`/courses/${id}`),
   submitForApproval:(id: number)                => api.post(`/courses/${id}/submit-for-approval`),
   approve:          (id: number, data: any)    => api.post(`/courses/${id}/approve`, data),
+  reviewReport:     (id: number)               => api.get(`/courses/${id}/review-report`),
   uploadThumbnail:  (id: number, file: File)   => {
     const fd = new FormData(); fd.append('file', file);
     return api.post(`/courses/${id}/upload-thumbnail`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
-  uploadContent:    (courseId: number, topicId: number, file: File)     => {
+  uploadContent:    (courseId: number, topicId: number, file: File, allowDownload = false)     => {
     const fd = new FormData(); fd.append('file', file);
-    return api.post(`/courses/${courseId}/topics/${topicId}/upload-content`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return api.post(`/courses/${courseId}/topics/${topicId}/upload-content`, fd, { params: { allow_download: allowDownload }, headers: { 'Content-Type': 'multipart/form-data' } });
   },
+  updateContentSettings: (courseId: number, topicId: number, contentId: number, data: { allow_download?: boolean; title?: string }) =>
+    api.patch(`/courses/${courseId}/topics/${topicId}/content/${contentId}/settings`, data),
   getTopicContent:  (courseId: number, topicId: number) => api.get(`/courses/${courseId}/topics/${topicId}/content`),
   // Text content
   addTextContent:   (courseId: number, topicId: number, data: any)      =>
@@ -251,6 +254,7 @@ export const quizzesApi = {
   // FIX: endpoint is /{quiz_id}/attempt, not /{quiz_id}/submit
   submitAttempt:  (quizId: number, data: { answers: { question_id: number; response: string }[] }) =>
     api.post(`/quizzes/${quizId}/attempt`, data),
+  manage:         (topicId: number) => api.get(`/quizzes/topic/${topicId}/manage`),   // editor view (with answers)
   create:         (topicId: number, data: any)              => api.post(`/quizzes/topic/${topicId}`, data),
   update:         (quizId: number, data: any)               => api.put(`/quizzes/${quizId}`, data),
   delete:         (quizId: number) => api.delete(`/quizzes/${quizId}`),
@@ -327,6 +331,11 @@ export const payoutsApi = {
   adminList: (status?: string)   => api.get('/payouts/admin/list', { params: status ? { status } : {} }),
   adminApprove: (id: number)     => api.post(`/payouts/admin/${id}/approve`),
   adminReject:  (id: number, reason?: string) => api.post(`/payouts/admin/${id}/reject`, { reason }),
+  adminManualStart:   (id: number, comment?: string) => api.post(`/payouts/admin/${id}/manual/start`, { comment }),
+  adminManualConfirm: (id: number, data: { channel: string; reference?: string; comment?: string }) => api.post(`/payouts/admin/${id}/manual/confirm`, data),
+  adminManualFail:    (id: number, reason?: string) => api.post(`/payouts/admin/${id}/manual/fail`, { reason }),
+  adminEvents:        (id: number) => api.get(`/payouts/admin/${id}/events`),
+  adminExportUrl:     (status?: string) => `${api.defaults.baseURL}/payouts/admin/export.csv${status ? `?status=${status}` : ''}`,
   adminFreeze:  (userId: number, frozen: boolean, reason?: string) => api.post(`/payouts/admin/accounts/${userId}/freeze`, { frozen, reason }),
   adminRunAuto: ()               => api.post('/payouts/admin/run-auto'),
   adminSettings: ()              => api.get('/payouts/admin/settings'),
@@ -350,6 +359,7 @@ export const attendanceApi = {
   getScheduleAttendance:(scheduleId: number)   => api.get(`/attendance/schedules/${scheduleId}`),
   myAttendance:         (courseId: number)     => api.get('/attendance/my-attendance', { params: { course_id: courseId } }),
   liveRoom:             (scheduleId: number)   => api.get(`/attendance/schedules/${scheduleId}/room`),
+  saveRecording:        (scheduleId: number, url: string) => api.post(`/attendance/schedules/${scheduleId}/recording`, { url }),
   courseSchedules:      (courseId: number)     => api.get(`/attendance/course/${courseId}/schedules`),
   createSchedule:       (data: any)            => api.post('/attendance/schedules', data),
 };
@@ -442,41 +452,66 @@ export const assessmentsApi = {
 export const assessmentsApi = {
   getForLesson: (lessonId: number) =>
     api.get(`/lesson-assessments/lesson/${lessonId}`),
- 
+
   create: (payload: Record<string, unknown>) =>
     api.post('/lesson-assessments/', payload),
- 
+
   update: (id: number, payload: Record<string, unknown>) =>
     api.put(`/lesson-assessments/${id}`, payload),
- 
+
   delete: (id: number) =>
     api.delete(`/lesson-assessments/${id}`),
- 
-  aiGenerate: (id: number, params: { count: number; question_types: string }) =>
+
+  // per-question edits (the editor normally sends the whole list through `update`)
+  addQuestion: (id: number, q: Record<string, unknown>) =>
+    api.post(`/lesson-assessments/${id}/questions`, q),
+  updateQuestion: (id: number, qid: number, q: Record<string, unknown>) =>
+    api.put(`/lesson-assessments/${id}/questions/${qid}`, q),
+  deleteQuestion: (id: number, qid: number) =>
+    api.delete(`/lesson-assessments/${id}/questions/${qid}`),
+  syncQuestions: (id: number, questions: Record<string, unknown>[]) =>
+    api.put(`/lesson-assessments/${id}/questions`, { questions }),
+
+  aiGenerate: (id: number, params: { count: number; question_types: string; save?: boolean }) =>
     api.post(`/lesson-assessments/${id}/ai-generate-questions`, null, { params }),
- 
+
   get: (id: number) =>
     api.get(`/lesson-assessments/${id}`),
 
-  mySubmissions: (courseId?: number, assessmentType?: string) =>
+  mySubmissions: (courseId?: number, assessmentType?: string, assessmentId?: number) =>
     api.get('/lesson-assessments/submissions/my', {
-      params: { course_id: courseId, assessment_type: assessmentType },
+      params: { course_id: courseId, assessment_type: assessmentType, assessment_id: assessmentId },
     }),
-  
+
+  available: (courseId?: number) =>
+    api.get('/lesson-assessments/available', { params: { course_id: courseId } }),
+
+  getSubmission: (id: number) =>
+    api.get(`/lesson-assessments/submissions/${id}`),
+
   submit: (payload: {
     assessment_id: number;
     answers: { question_id: number; response: string }[];
-  }) => api.post('/assessments/submit', payload),
+  }) => api.post(`/lesson-assessments/${payload.assessment_id}/submit`, payload),
 
+  /** Tutor / creator marking. `answers` are per-question scores; or pass `score_override`. */
   grade: (payload: {
     submission_id: number;
-    score: number;
-    tutor_feedback: string;
-  }) => api.post('/assessments/grade', payload),
+    answers?: { question_id: number; score: number; feedback?: string }[];
+    overall_feedback?: string;
+    score_override?: number;
+  }) => api.post(`/lesson-assessments/submissions/${payload.submission_id}/tutor-grade`, payload),
 
+  aiGrade: (submissionId: number) =>
+    api.post(`/lesson-assessments/submissions/${submissionId}/ai-grade`),
+
+  staffSubmissions: (params?: { status?: string; course_id?: number }) =>
+    api.get('/lesson-assessments/staff/submissions', { params }),
+
+  courseSubmissions: (courseId: number, params?: { assessment_id?: number; assessment_type?: string; status?: string }) =>
+    api.get(`/lesson-assessments/course/${courseId}/submissions`, { params }),
 };
 
-// ─── PAYMENTS ────────────────────────────────────
 export const paymentsApi = {
 
   initiate:        (data: any)        => api.post('/payments/initiate', data),
@@ -640,6 +675,7 @@ export const partnershipsApi = {
 export const messagingApi = {
   sendMessage:     (data: any)     => api.post('/messages/', data),
   conversations:   ()              => api.get('/messages/conversations'),
+  contacts:        (params?: { q?: string; user_id?: number; limit?: number }) => api.get('/messages/contacts', { params }),
   getConversation: (partnerId: number, params?: any)        => api.get(`/messages/${partnerId}`, { params }),
   deleteMessage:   (id: number)    => api.delete(`/messages/${id}`),
 };
@@ -662,4 +698,24 @@ export const signatureApi = {
   upload:   (file: File)       => { const f = new FormData(); f.append('file', file); return api.put('/signature/me', f, { headers: { 'Content-Type': 'multipart/form-data' } }); },
   remove:   ()                 => api.delete('/signature/me'),
   platform: (data: { signer_id?: number; title?: string }) => api.put('/signature/platform', data),
+};
+
+
+export interface CalendarItem {
+  key: string; source: 'event' | 'session' | 'assessment'; id: number; title: string; description?: string | null;
+  event_type: string; start: string; end?: string | null; all_day: boolean; timezone: string;
+  location?: string | null; url?: string | null; color?: string | null; audience: string;
+  course_id?: number | null; course_title?: string | null; lesson_id?: number | null; lesson_title?: string | null;
+  recurrence: string; recurrence_days: number[]; recurrence_until?: string | null;
+  series_starts_at?: string | null; series_ends_at?: string | null; can_manage: boolean; link?: string | null;
+}
+
+export const calendarApi = {
+  feed:     (params: { start: string; end: string; course_id?: number }) => api.get('/calendar', { params }),
+  upcoming: (limit = 6) => api.get('/calendar/upcoming', { params: { limit } }),
+  meta:     () => api.get('/calendar/meta'),
+  create:   (data: Record<string, unknown>) => api.post('/calendar/events', data),
+  update:   (id: number, data: Record<string, unknown>) => api.put(`/calendar/events/${id}`, data),
+  remove:   (id: number) => api.delete(`/calendar/events/${id}`),
+  exportIcs: () => api.get('/calendar/export.ics', { responseType: 'blob' }),
 };

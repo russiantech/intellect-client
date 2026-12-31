@@ -150,7 +150,7 @@
 .pf-section-private {
   margin-left: auto;
   font-size: 0.68rem; font-weight: 500;
-  color: #9ca3af; background: #f3f4f6;
+  color: #9ca3af; background: var(--surface-2);
   padding: 0.2rem 0.55rem; border-radius: 4px;
 }
 
@@ -163,7 +163,7 @@
 .pf-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pf-tag {
   font-size: 0.75rem; font-weight: 600;
-  background: #ede9fe; color: var(--primary);
+  background: var(--primary-light); color: var(--primary);
   padding: 0.3rem 0.7rem; border-radius: 6px;
 }
 
@@ -175,7 +175,7 @@
 }
 
 .pf-project-card {
-  background: #fff;
+  background: var(--card-bg);
   border: 1.5px solid #e5e7eb;
   border-radius: 12px;
   overflow: hidden;
@@ -218,7 +218,7 @@
 
 .pf-project-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.55rem; }
 .pf-ptag {
-  font-size: 0.65rem; background: #f3f4f6; color: #374151;
+  font-size: 0.65rem; background: var(--surface-2); color: #374151;
   padding: 0.15rem 0.4rem; border-radius: 3px;
 }
 
@@ -267,7 +267,7 @@
 
 .pf-detail-item {
   display: flex; align-items: flex-start; gap: 0.65rem;
-  background: #f6f7fb; border-radius: 10px; padding: 0.75rem;
+  background: var(--bg); border-radius: 10px; padding: 0.75rem;
 }
 
 .pf-detail-icon { color: var(--primary); font-size: 0.9rem; margin-top: 0.1rem; flex-shrink: 0; }
@@ -278,7 +278,7 @@
 .pf-sidebar { display: flex; flex-direction: column; gap: 1.1rem; }
 
 .pf-sidebar-card {
-  background: #fff;
+  background: var(--card-bg);
   border: 1.5px solid #ede9fe;
   border-radius: 14px;
   padding: 1.15rem;
@@ -293,7 +293,7 @@
 
 .pf-expertise-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .pf-expertise-tag {
-  background: #ede9fe; color: var(--primary);
+  background: var(--primary-light); color: var(--primary);
   font-size: 0.72rem; font-weight: 600;
   padding: 0.25rem 0.6rem; border-radius: 5px;
 }

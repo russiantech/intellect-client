@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { messagingApi, usersApi } from '@/services/api';
+import { messagingApi } from '@/services/api';
+import { apiError } from '@/utils/apiError';
 import { Message } from '@/types';
 import { Spinner, Empty, Avatar } from '@/components/shared/index';
 import { useAuth } from '@/context/AuthContext';
@@ -19,6 +20,8 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
   const [searchUser, setSearchUser] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [partnerInfo, setPartnerInfo] = useState<any>(null);
+  const [showSuggest, setShowSuggest] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -48,6 +51,14 @@ export default function MessagesPage() {
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [activePartnerId]);
 
+  // A chat opened from a link/search may not be in the conversation list yet: resolve the person.
+  useEffect(() => {
+    setPartnerInfo(null);
+    if (!activePartnerId) return;
+    if (conversations.some(c => c.partner?.id === activePartnerId)) return;
+    messagingApi.contacts({ user_id: activePartnerId }).then(r => setPartnerInfo((r.data || [])[0] || null)).catch(() => {});
+  }, [activePartnerId, conversations]);
+
   // Auto scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -62,40 +73,48 @@ export default function MessagesPage() {
       setNewMessage('');
       // Refresh conversations
       messagingApi.conversations().then(r => setConversations(r.data || []));
-    } catch { toast.error('Failed to send message'); }
+    } catch (e: any) { toast.error(apiError(e, 'Failed to send message')); }
     finally { setSending(false); }
   };
 
-  const handleSearchUser = async (q: string) => {
+  const searchSeq = useRef(0);
+  const runSearch = (q: string) => {
+    const seq = ++searchSeq.current;
+    messagingApi.contacts({ q: q.trim() || undefined, limit: 10 })
+      .then(r => { if (seq === searchSeq.current) setSearchResults(r.data || []); })
+      .catch(() => { if (seq === searchSeq.current) setSearchResults([]); });
+  };
+  const handleSearchUser = (q: string) => {
     setSearchUser(q);
-    if (q.length < 2) { setSearchResults([]); return; }
-    const res = await usersApi.listUsers({ search: q, per_page: 5 });
-    setSearchResults((res.data.items || []).filter((u: any) => u.id !== user?.id));
+    if (q.trim().length === 1) { setSearchResults([]); return; }
+    setTimeout(() => runSearch(q), 200);
   };
 
-  const activeConversation = conversations.find(c => c.partner?.id === activePartnerId);
+  const activeConversation = conversations.find(c => c.partner?.id === activePartnerId) || (partnerInfo ? { partner: partnerInfo } : undefined);
 
   return (
     <div className="fade-in">
-      <div style={{ display: 'flex', height: 'calc(100vh - var(--nav-height) - 2rem)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--card-bg)' }}>
+      <div className={`msg-shell ${activePartnerId ? 'has-active' : ''}`} style={{ display: 'flex', height: 'calc(100vh - var(--nav-height) - 2rem)', minHeight: 420, border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--card-bg)' }}>
 
         {/* Conversation list */}
-        <div style={{ width: 300, borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+        <div className="msg-list" style={{ width: 300, borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
           <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)' }}>
             <h6 className="fw-700 mb-2">Messages</h6>
             <div className="position-relative">
               <i className="bi bi-search position-absolute" style={{ left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 2, fontSize: '0.8rem' }} />
               <input
-                type="text" className="form-control form-control-sm" placeholder="Search users…"
+                type="text" className="form-control form-control-sm" placeholder="Find an instructor, learner or support…"
                 style={{ paddingLeft: '2rem' }} value={searchUser} onChange={e => handleSearchUser(e.target.value)}
+                onFocus={() => { setShowSuggest(true); if (!searchUser) runSearch(''); }}
+                onBlur={() => setTimeout(() => setShowSuggest(false), 150)}
               />
             </div>
-            {searchResults.length > 0 && (
-              <div className="border rounded-2 mt-1" style={{ background: 'var(--card-bg)', position: 'absolute', zIndex: 10, width: 268, boxShadow: 'var(--shadow-lg)' }}>
+            {showSuggest && searchResults.length > 0 && (
+              <div className="border rounded-2 mt-1" style={{ background: 'var(--card-bg)', position: 'absolute', zIndex: 10, left: '1rem', right: '1rem', maxHeight: 320, overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
                 {searchResults.map((u: any) => (
                   <div key={u.id} className="d-flex align-items-center gap-2 p-2 cursor-pointer"
                     style={{ cursor: 'pointer' }}
-                    onClick={() => { setSearchUser(''); setSearchResults([]); navigate(`/messages/${u.id}`); }}>
+                    onMouseDown={() => { setSearchUser(''); setSearchResults([]); setShowSuggest(false); navigate(`/messages/${u.id}`); }}>
                     <Avatar image={u.image} name={u.name || u.username} size={28} />
                     <div>
                       <div className="fw-600" style={{ fontSize: '0.8rem' }}>{u.name || u.username}</div>
@@ -109,7 +128,7 @@ export default function MessagesPage() {
 
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {loading ? <div className="p-3"><Spinner size="sm" /></div> :
-              conversations.length === 0 ? <Empty icon="bi-chat" title="No conversations" subtitle="Search for a user to start chatting" /> :
+              conversations.length === 0 ? <Empty icon="bi-chat" title="No conversations yet" subtitle="Use the search box to message an instructor, a learner or support" /> :
               conversations.map(conv => (
                 <div
                   key={conv.partner?.id}
@@ -138,7 +157,7 @@ export default function MessagesPage() {
         </div>
 
         {/* Chat area */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <div className="msg-chat" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {!activePartnerId ? (
             <div className="d-flex align-items-center justify-content-center h-100 text-center text-muted">
               <div>
@@ -151,10 +170,11 @@ export default function MessagesPage() {
             <>
               {/* Chat header */}
               <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <button className="btn btn-sm btn-light d-md-none" onClick={() => navigate('/messages')} aria-label="Back to conversations"><i className="bi bi-arrow-left" /></button>
                 <Avatar image={activeConversation?.partner?.image} name={activeConversation?.partner?.name} size={36} />
                 <div>
                   <div className="fw-700">{activeConversation?.partner?.name || activeConversation?.partner?.username || `User ${activePartnerId}`}</div>
-                  <div className="text-muted" style={{ fontSize: '0.72rem' }}>Active recently</div>
+                  <div className="text-muted" style={{ fontSize: '0.72rem' }}>{activeConversation?.partner?.primary_role ? String(activeConversation.partner.primary_role).replace('_', ' ') : ''}</div>
                 </div>
               </div>
 

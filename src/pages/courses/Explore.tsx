@@ -7,6 +7,37 @@ import {
 } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { coursesApi } from '@/services/api';
+
+const LIST_CACHE = new Map<string, { items: any[]; total: number }>();
+
+/* Instant search: the published catalogue is fetched once (and kept for 5 minutes), then every keystroke is matched
+   in memory. The server is only asked when the catalogue is larger than what was loaded and nothing matched locally. */
+const INDEX_TTL = 5 * 60 * 1000;
+let searchIndex: { at: number; items: any[]; total: number; pending?: Promise<void> } | null = null;
+const norm = (v: unknown) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function loadIndex(): Promise<void> {
+  if (searchIndex && Date.now() - searchIndex.at < INDEX_TTL) return searchIndex.pending ?? Promise.resolve();
+  const holder: NonNullable<typeof searchIndex> = { at: Date.now(), items: searchIndex?.items ?? [], total: searchIndex?.total ?? 0 };
+  holder.pending = coursesApi.list({ per_page: 100, status: 'published' })
+    .then(r => { holder.items = r.data?.items || []; holder.total = r.data?.total || holder.items.length; })
+    .catch(() => { holder.at = 0; })
+    .finally(() => { holder.pending = undefined; });
+  searchIndex = holder;
+  return holder.pending;
+}
+function searchLocal(q: string, limit = 8): any[] {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length || !searchIndex) return [];
+  return searchIndex.items.map(c => {
+    const title = norm(c.title), rest = norm(`${c.short_description || ''} ${(c.categories || []).map((x: any) => x.name).join(' ')} ${(c.tags || []).map((x: any) => x.name).join(' ')} ${c.creator?.name || ''}`);
+    let score = 0;
+    for (const w of words) {
+      if (title.startsWith(w)) score += 6; else if (title.split(/\W+/).some((t: string) => t.startsWith(w))) score += 4;
+      else if (title.includes(w)) score += 3; else if (rest.includes(w)) score += 1; else return { c, score: 0 };   // every word must match
+    }
+    return { c, score };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, limit).map(x => x.c);
+}
 import { Course, Category } from '@/types';
 import { categoryKey } from '@/utils/categoryKey';
 import { CourseCard, Spinner, Empty } from '@/components/shared/index';
@@ -131,7 +162,7 @@ function SearchModal({ onClose }: SearchModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { inputRef.current?.focus(); loadIndex(); }, []);
 
   useEffect(() => {
     const handler = (e: globalThis.KeyboardEvent) => {
@@ -143,28 +174,25 @@ function SearchModal({ onClose }: SearchModalProps) {
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    const q = query.trim();
+    if (!q) { setResults([]); setSearching(false); return; }
 
-    if (!query.trim()) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
+    // 1. answer instantly from the in-memory catalogue
+    const local = searchLocal(q);
+    setResults(local); setActiveIdx(0);
+    const complete = !!searchIndex && searchIndex.items.length >= searchIndex.total;
+    if (local.length > 0 || complete) { setSearching(!!searchIndex?.pending); 
+      if (searchIndex?.pending) searchIndex.pending.then(() => { setResults(searchLocal(q)); setSearching(false); });
+      return; }
 
+    // 2. catalogue still loading or truncated and nothing matched: ask the server (debounced)
     setSearching(true);
-
     timerRef.current = setTimeout(() => {
-      coursesApi
-        .list({ search: query.trim(), per_page: 8, status: 'published' })
-        .then(r => {
-          setResults(r.data?.items || []);
-          setActiveIdx(0);
-        })
+      coursesApi.list({ search: q, per_page: 8, status: 'published' })
+        .then(r => { setResults(r.data?.items || []); setActiveIdx(0); })
         .finally(() => setSearching(false));
     }, 250);
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, [query]);
 
   const goToCourse = useCallback((course: Course) => {
@@ -505,13 +533,23 @@ export default function Explore() {
     if (filters.paymentTypes.length > 0) query.payment_type = filters.paymentTypes.join(',');
     if (filters.featured)                query.featured      = true;
 
+    // Stale-while-revalidate: a repeat visit / filter toggle paints the last result instantly, then refreshes quietly.
+    const key = JSON.stringify(query);
+    const seen = LIST_CACHE.get(key);
+    if (seen) { setCourses(seen.items); setTotal(seen.total); setLoading(false); }
+    let live = true;
     coursesApi
       .list(query)
       .then(r => {
-        setCourses(r.data?.items || []);
-        setTotal(r.data?.total   || 0);
+        if (!live) return;
+        const items = r.data?.items || [], tot = r.data?.total || 0;
+        LIST_CACHE.set(key, { items, total: tot });
+        if (LIST_CACHE.size > 40) LIST_CACHE.delete(LIST_CACHE.keys().next().value as string);
+        setCourses(items);
+        setTotal(tot);
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
   }, [page, filters]);
 
   /* ── Lock body scroll when drawer or modal is open ── */

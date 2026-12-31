@@ -6,6 +6,7 @@ import { Spinner, Empty, CertCard, PageTitle } from '@/components/shared/index';
 import { useAuth } from '@/context/AuthContext';
 import { CourseThumbnail } from '@/components/shared/CourseThumbnail';
 import RecommendedCourses from '@/components/shared/RecommendedCourses';
+import UpcomingCard from '@/components/shared/UpcomingCard';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -110,6 +111,7 @@ export default function StudentDashboard() {
 
         {/* Right column */}
         <div className="col-lg-4">
+          <UpcomingCard />
           {/* Certificates */}
           <h2 className="small-title">Recent Certificates</h2>
           {certs.length === 0 ? (

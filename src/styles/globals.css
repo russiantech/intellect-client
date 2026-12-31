@@ -28,6 +28,10 @@
   --bg: #f6f7fb;
   --foreground: #ffffff;
   --card-bg: #ffffff;
+  --surface-2: #f3f4f6;      /* subtle panels, table heads, hover rows */
+  --hover-bg: #f9fafb; --surface: #f8fafc; --surface-alt: #f3f4f6;
+  --border-dark: #9ca3af; --skeleton-base: #e9ecef; --skeleton-shine: #f8f9fa;
+  --primary-subtle: #ede9fe; --primary-border: #c7d2fe; --primary-soft: #e0e7ff;
   --border: #e5e7eb;
 
   --text: #1e293b;
@@ -337,7 +341,7 @@ a:hover { color: var(--primary-dark); }
 .stat-icon.blue   { background: #dbeafe; color: #1d4ed8; }
 .stat-icon.green  { background: #d1fae5; color: #065f46; }
 .stat-icon.yellow { background: #fef3c7; color: #92400e; }
-.stat-icon.purple { background: #ede9fe; color: #5b21b6; }
+.stat-icon.purple { background: var(--primary-light); color: #5b21b6; }
 .stat-icon.red    { background: #fee2e2; color: #991b1b; }
 .stat-icon.teal   { background: #ccfbf1; color: #0f766e; }
 
@@ -602,3 +606,19 @@ a:hover { color: var(--primary-dark); }
   background: linear-gradient(135deg, var(--primary-dark), #0d253f);
   z-index: -1;
 }
+
+/* Messages: list and chat stack on small screens */
+@media (max-width: 767.98px) {
+  .msg-shell .msg-list { width: 100% !important; border-right: 0 !important; }
+  .msg-shell.has-active .msg-list { display: none !important; }
+  .msg-shell:not(.has-active) .msg-chat { display: none !important; }
+}
+
+/* Guest nav actions: vertically centred, natural width (never stretched by the flex row) */
+.nav-guest-actions { align-self: center; }
+.nav-guest-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 1rem; line-height: 1; white-space: nowrap; border-radius: 999px; flex: 0 0 auto; }
+
+/* Brand-consistent interactive states (override Bootstrap blue) */
+.list-group-item.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-link { color: var(--primary); }
+.btn-link:hover { color: var(--primary-dark, var(--primary)); }

@@ -24,6 +24,7 @@ const studentLinks: NavItem[] = [
   { to: '/dashboard', icon: 'bi-grid', label: 'My Learning' },
   { to: '/my-courses', icon: 'bi-book', label: 'My Courses' },
   { to: '/sessions', icon: 'bi-camera-video', label: 'My Sessions' },
+  { to: '/calendar', icon: 'bi-calendar-week', label: 'Timetable' },
   { to: '/my-assessments', icon: 'bi-clipboard-check', label: 'My Assessments' },
   { to: '/my-certificates', icon: 'bi-award', label: 'Certificates' },
   { to: '/messages', icon: 'bi-chat-dots', label: 'Messages' },
@@ -37,6 +38,7 @@ const tutorLinks: NavItem[] = [
   { to: '/tutor/students', icon: 'bi-people', label: 'Students' },
   { to: '/tutor/assessments', icon: 'bi-clipboard-check', label: 'Assessments' },
   { to: '/tutor/schedules', icon: 'bi-calendar3', label: 'Schedules' },
+  { to: '/calendar', icon: 'bi-calendar-week', label: 'Timetable' },
 ];
 
 const creatorLinks: NavItem[] = [
@@ -45,6 +47,8 @@ const creatorLinks: NavItem[] = [
   { to: '/creator/courses/new', icon: 'bi-plus-circle', label: 'Create Course' },
   { to: '/creator/students', icon: 'bi-people', label: 'Students' },
   { to: '/creator/live', icon: 'bi-camera-video', label: 'Live Sessions' },
+  { to: '/creator/discounts', icon: 'bi-tag', label: 'Discounts' },
+  { to: '/calendar', icon: 'bi-calendar-week', label: 'Timetable' },
   { to: '/creator/payouts', icon: 'bi-wallet2', label: 'Earnings & Payouts' },
   { to: '/creator/certificates', icon: 'bi-award', label: 'Certificates' },
   { to: '/creator/paths', icon: 'bi-signpost-split', label: 'Learning Paths' },

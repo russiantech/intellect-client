@@ -189,7 +189,7 @@
 }
 
 .ip-project-card {
-  background: #fff;
+  background: var(--card-bg);
   border: 1.5px solid #e5e7eb;
   border-radius: 12px;
   overflow: hidden;
@@ -257,7 +257,7 @@
 
 .ip-ptag {
   font-size: 0.67rem;
-  background: #f3f4f6;
+  background: var(--surface-2);
   color: #374151;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
@@ -316,7 +316,7 @@
 .ip-sidebar { display: flex; flex-direction: column; gap: 1.25rem; }
 
 .ip-sidebar-card {
-  background: #fff;
+  background: var(--card-bg);
   border: 1.5px solid #ede9fe;
   border-radius: 14px;
   padding: 1.25rem;
@@ -340,7 +340,7 @@
 }
 
 .ip-expertise-tag {
-  background: #ede9fe;
+  background: var(--primary-light);
   color: var(--primary);
   font-size: 0.75rem;
   font-weight: 600;

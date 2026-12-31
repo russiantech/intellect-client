@@ -26,11 +26,13 @@
 // ─────────────────────────────────────────────────────────────────────────
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { coursesApi, quizzesApi } from '@/services/api';
 import { Course, Category, Tag } from '@/types';
-import { Spinner, PageTitle } from '@/components/shared/index';
+import { Spinner, PageTitle, Modal } from '@/components/shared/index';
+import { createPortal } from 'react-dom';
+import { apiError } from '@/utils/apiError';
 import "@/styles/pages/courses/CourseEditor.css"
 
 import { CourseEditorPermissions, CREATOR_PERMISSIONS } from './Courseeditorpermissions';
@@ -109,7 +111,7 @@ const DEFAULT_PRICING: Pricing = {
 interface TopicContent {
   id: number; title: string; content_type: string;
   file_path?: string; url?: string; body?: string;
-  mime_type?: string; order_index: number;
+  mime_type?: string; order_index: number; allow_download?: boolean;
 }
 interface TopicFormState {
   [topicId: number]: {
@@ -158,278 +160,249 @@ function useDragReorder<T extends { id: number; order_index: number }>(
   return { handleDragStart, handleDragOver, handleDrop };
 }
 
-/* ─── QuizBuilderPanel ───────────────────────────────────────────────────── */
-// (unchanged from v2 — full implementation kept below)
-function QuizBuilderPanel({ topicId, courseId }: { topicId: number; courseId: number }) {
+/* ─── QuizBuilderPanel ─────────────────────────────────────────────────────
+   Opens in a modal (portal to <body>) so it can never be clipped by the curriculum
+   accordion, and is full-width / scrollable on phones. Loads the editor view (with answers),
+   validates before sending, and talks to the server with the server's own field names.
+   ─────────────────────────────────────────────────────────────────────────── */
+const QUIZ_TYPES: Record<string, string> = {
+  mcq: 'Multiple Choice', multi_select: 'Multiple Select', true_false: 'True / False',
+  short_answer: 'Short Answer', fill_blank: 'Fill in the Blank',
+};
+const blankOptions = () => [{ text: '', is_correct: false }, { text: '', is_correct: false }];
+const newQuizQuestion = () => ({ body: '', question_type: 'mcq', marks: 1, options: blankOptions(), correct_answer: '', explanation: '' });
+
+function QuizBuilderPanel({ topicId, initialHasQuiz = false }: { topicId: number; courseId: number; initialHasQuiz?: boolean }) {
   const [open, setOpen]             = useState(false);
-  const [quiz, setQuiz]             = useState<any>(null);
+  const [quiz, setQuiz]             = useState<any>(initialHasQuiz ? { id: 0 } : null);
   const [loading, setLoading]       = useState(false);
   const [saving, setSaving]         = useState(false);
   const [generating, setGenerating] = useState(false);
   const [title, setTitle]           = useState('');
-  const [passMark, setPassMark]     = useState(70);
-  const [attempts, setAttempts]     = useState(3);
+  const [instructions, setInstructions] = useState('');
+  const [passScore, setPassScore]   = useState(70);
+  const [maxAttempts, setMaxAttempts] = useState(3);          // 0 = unlimited
   const [shuffle, setShuffle]       = useState(false);
-  const [showAnswers, setShowAnswers] = useState(true);
+  const [showCorrect, setShowCorrect] = useState(true);
+  const [required, setRequired]     = useState(false);
   const [questions, setQuestions]   = useState<any[]>([]);
   const [genCount, setGenCount]     = useState(5);
   const [genTypes, setGenTypes]     = useState('mcq,true_false');
 
   const resetForm = () => {
-    setTitle(''); setPassMark(70); setAttempts(3);
-    setShuffle(false); setShowAnswers(true); setQuestions([]);
+    setTitle(''); setInstructions(''); setPassScore(70); setMaxAttempts(3);
+    setShuffle(false); setShowCorrect(true); setRequired(false); setQuestions([newQuizQuestion()]);
   };
+
   const load = () => {
     setLoading(true);
-    quizzesApi.getForTopic(topicId)
+    return quizzesApi.manage(topicId)
       .then(r => {
-        const q = r.data.quiz;
-        setQuiz(q);
+        const q = r.data?.quiz;
+        setQuiz(q || null);
         if (q) {
-          setTitle(q.title); setPassMark(q.pass_mark_pct); setAttempts(q.attempts_allowed);
-          setShuffle(q.shuffle_questions); setShowAnswers(q.show_answers_after);
-          setQuestions(q.questions.map((qu: any) => ({
-            ...qu,
-            options: qu.options?.length
-              ? qu.options
-              : [{ text: '', is_correct: false }, { text: '', is_correct: false }],
+          setTitle(q.title || ''); setInstructions(q.instructions || '');
+          setPassScore(q.pass_score ?? 70); setMaxAttempts(q.max_attempts ?? 3);
+          setShuffle(!!q.shuffle_questions); setShowCorrect(!!q.show_correct_after); setRequired(!!q.required_for_completion);
+          setQuestions((q.questions || []).map((qu: any) => ({
+            ...qu, correct_answer: qu.correct_answer ?? '', explanation: qu.explanation ?? '',
+            options: qu.options?.length ? qu.options : blankOptions(),
           })));
         } else { resetForm(); }
       })
-      .catch(() => {})
+      .catch(e => toast.error(apiError(e, 'Could not load the quiz')))
       .finally(() => setLoading(false));
   };
-  useEffect(() => { if (open) load(); }, [open]);
+  useEffect(() => { if (open) load(); }, [open]);        // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addQuestion = () => setQuestions(prev => [...prev, {
-    body: '', question_type: 'mcq', marks: 1,
-    options: [{ text: '', is_correct: false }, { text: '', is_correct: false }],
-    correct_answer: '', explanation: '',
-  }]);
-  const removeQuestion = (i: number) => setQuestions(prev => prev.filter((_, idx) => idx !== i));
-  const updateQuestion = (i: number, patch: any) =>
-    setQuestions(prev => prev.map((q, idx) => idx === i ? { ...q, ...patch } : q));
-  const updateOption = (qi: number, oi: number, patch: any) =>
-    setQuestions(prev => prev.map((q, idx) => idx === qi
-      ? { ...q, options: q.options.map((o: any, oidx: number) => oidx === oi ? { ...o, ...patch } : o) }
-      : q));
-  const addOption = (qi: number) =>
-    setQuestions(prev => prev.map((q, idx) => idx === qi
-      ? { ...q, options: [...(q.options || []), { text: '', is_correct: false }] }
-      : q));
-  const removeOption = (qi: number, oi: number) =>
-    setQuestions(prev => prev.map((q, idx) => idx === qi
-      ? { ...q, options: q.options.filter((_: any, oidx: number) => oidx !== oi) }
-      : q));
+  const patchQ = (i: number, patch: any) => setQuestions(prev => prev.map((q, idx) => idx === i ? { ...q, ...patch } : q));
+  const changeType = (i: number, type: string) => setQuestions(prev => prev.map((q, idx) => {
+    if (idx !== i) return q;
+    const next: any = { ...q, question_type: type };
+    if (type === 'true_false') next.correct_answer = ['true', 'false'].includes(String(q.correct_answer).toLowerCase()) ? q.correct_answer : 'True';
+    else if (type !== 'mcq' && type !== 'multi_select') next.correct_answer = ['true', 'false'].includes(String(q.correct_answer).toLowerCase()) || String(q.correct_answer || '').startsWith('[') ? '' : (q.correct_answer || '');
+    if (type === 'mcq') { let seen = false; next.options = (q.options || []).map((o: any) => { const c = o.is_correct && !seen; if (c) seen = true; return { ...o, is_correct: c }; }); }
+    if ((type === 'mcq' || type === 'multi_select') && !(q.options || []).length) next.options = blankOptions();
+    return next;
+  }));
+  const patchOpt = (qi: number, oi: number, patch: any) => setQuestions(prev => prev.map((q, idx) => idx !== qi ? q : {
+    ...q, options: q.options.map((o: any, k: number) => k === oi ? { ...o, ...patch } : (q.question_type === 'mcq' && patch.is_correct ? { ...o, is_correct: false } : o)),
+  }));
+  const addOpt = (qi: number) => setQuestions(prev => prev.map((q, idx) => idx === qi ? { ...q, options: [...(q.options || []), { text: '', is_correct: false }] } : q));
+  const delOpt = (qi: number, oi: number) => setQuestions(prev => prev.map((q, idx) => idx === qi ? { ...q, options: q.options.filter((_: any, k: number) => k !== oi) } : q));
+  const move = (i: number, d: number) => setQuestions(prev => {
+    const j = i + d; if (j < 0 || j >= prev.length) return prev;
+    const c = [...prev]; [c[i], c[j]] = [c[j], c[i]]; return c;
+  });
+
+  const validate = (): string | null => {
+    if (!title.trim()) return 'Quiz title is required';
+    if (questions.length === 0) return 'Add at least one question';
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i]; const n = `Question ${i + 1}`;
+      if (!(q.body || '').trim()) return `${n}: enter the question text`;
+      if (!(Number(q.marks) > 0)) return `${n}: marks must be greater than 0`;
+      if (q.question_type === 'mcq' || q.question_type === 'multi_select') {
+        const opts = (q.options || []).filter((o: any) => (o.text || '').trim());
+        const c = opts.filter((o: any) => o.is_correct).length;
+        if (opts.length < 2) return `${n}: add at least two options`;
+        if (c < 1) return `${n}: mark the correct option`;
+        if (q.question_type === 'mcq' && c !== 1) return `${n}: choose exactly one correct option`;
+      }
+      if (q.question_type === 'true_false' && !['true', 'false'].includes(String(q.correct_answer || '').toLowerCase())) return `${n}: choose True or False`;
+      if (q.question_type === 'fill_blank' && !(q.correct_answer || '').trim()) return `${n}: enter the expected answer`;
+    }
+    return null;
+  };
 
   const buildPayload = () => ({
-    title: title.trim() || 'Topic Quiz',
-    pass_mark_pct: passMark, attempts_allowed: attempts,
-    shuffle_questions: shuffle, show_answers_after: showAnswers,
-    questions: questions.map((q, i) => ({
-      body: q.body, question_type: q.question_type, marks: q.marks, order_index: i,
-      options: q.question_type === 'mcq' ? q.options : undefined,
-      correct_answer: q.question_type !== 'mcq' ? q.correct_answer : undefined,
-      explanation: q.explanation || undefined,
-    })),
+    title: title.trim(), instructions: instructions.trim() || null,
+    pass_score: Math.min(100, Math.max(0, Number(passScore) || 0)),
+    max_attempts: Math.max(0, Number(maxAttempts) || 0),
+    shuffle_questions: shuffle, show_correct_after: showCorrect, required_for_completion: required,
+    questions: questions.map((q, i) => {
+      const hasOpts = q.question_type === 'mcq' || q.question_type === 'multi_select';
+      return {
+        body: (q.body || '').trim(), question_type: q.question_type, marks: Number(q.marks) || 0, order_index: i,
+        options: hasOpts ? (q.options || []).filter((o: any) => (o.text || '').trim()).map((o: any) => ({ text: o.text.trim(), is_correct: !!o.is_correct })) : undefined,
+        correct_answer: hasOpts ? undefined : (q.correct_answer || undefined),
+        explanation: (q.explanation || '').trim() || undefined,
+      };
+    }),
   });
+
   const save = async () => {
-    if (!title.trim())          { toast.error('Quiz title required'); return; }
-    if (questions.length === 0) { toast.error('Add at least one question'); return; }
+    const problem = validate();
+    if (problem) { toast.error(problem); return; }
     setSaving(true);
     try {
-      quiz
-        ? await quizzesApi.update(quiz.id, buildPayload())
-        : await quizzesApi.create(topicId, buildPayload());
-      toast.success('Quiz saved!'); load();
-    } catch (e: any) { toast.error(e.response?.data?.detail || 'Save failed'); }
+      if (quiz?.id) await quizzesApi.update(quiz.id, buildPayload());
+      else await quizzesApi.create(topicId, buildPayload());
+      toast.success('Quiz saved!');
+      await load();
+      setOpen(false);
+    } catch (e: any) { toast.error(apiError(e, 'Save failed')); }
     finally { setSaving(false); }
   };
   const deleteQuiz = async () => {
-    if (!quiz || !window.confirm('Delete this quiz?')) return;
-    try {
-      await quizzesApi.delete(quiz.id);
-      setQuiz(null); resetForm(); toast.success('Quiz deleted');
-    } catch { toast.error('Delete failed'); }
+    if (!quiz?.id || !window.confirm('Delete this quiz?')) return;
+    try { await quizzesApi.delete(quiz.id); setQuiz(null); resetForm(); setOpen(false); toast.success('Quiz deleted'); }
+    catch (e) { toast.error(apiError(e, 'Delete failed')); }
   };
   const generateWithAI = async () => {
     setGenerating(true);
     try {
       const r = await quizzesApi.aiGenerate(topicId, { count: genCount, question_types: genTypes });
-      const generated = (r.data.questions || []).map((q: any) => ({
-        ...q, options: q.options || [{ text: '', is_correct: false }, { text: '', is_correct: false }],
-      }));
-      setQuestions(prev => [...prev, ...generated]);
-      toast.success(`${generated.length} questions generated!`);
-    } catch { toast.error('AI generation failed'); }
+      const generated = (r.data.questions || []).map((q: any) => ({ ...q, correct_answer: q.correct_answer ?? '', explanation: q.explanation ?? '', options: q.options?.length ? q.options : blankOptions() }));
+      setQuestions(prev => [...prev.filter(q => (q.body || '').trim()), ...generated]);
+      toast.success(`${generated.length} questions added — review them, then Save.`);
+    } catch (e) { toast.error(apiError(e, 'AI generation failed')); }
     finally { setGenerating(false); }
   };
-  const QTYPE_LABELS: Record<string, string> = {
-    mcq: 'Multiple Choice', true_false: 'True / False', short_answer: 'Short Answer',
-  };
+
+  const total = Math.round(questions.reduce((t, q) => t + (Number(q.marks) || 0), 0) * 100) / 100;
+
   return (
     <div className="topic-quiz-builder">
-      <button
-        className={`btn btn-sm ${quiz ? 'btn-success' : 'btn-outline-success'}`}
-        style={{ fontSize: '0.72rem' }}
-        onClick={() => setOpen(p => !p)}
-        title={quiz ? 'Edit quiz' : 'Add quiz'}
-      >
-        <i className={`bi ${quiz ? 'bi-patch-check-fill' : 'bi-patch-question'} me-1`} />
-        {quiz ? 'Quiz ✓' : 'Add Quiz'}
+      <button className={`btn btn-sm ${quiz ? 'btn-success' : 'btn-outline-success'}`} style={{ fontSize: '0.72rem' }}
+        onClick={() => setOpen(true)} title={quiz ? 'Edit quiz' : 'Add quiz'}>
+        <i className={`bi ${quiz ? 'bi-patch-check-fill' : 'bi-patch-question'} me-1`} />{quiz ? 'Quiz ✓' : 'Add Quiz'}
       </button>
-      {open && (
-        <div className="quiz-builder-panel">
-          {loading ? (
-            <div className="p-3 text-muted small text-center">
-              <span className="spinner-border spinner-border-sm me-2" />Loading…
+      {open && createPortal(
+        <Modal show onClose={() => !saving && setOpen(false)} size="xl" title={quiz?.id ? 'Edit Quiz' : 'New Quiz'}
+          footer={
+            <div className="d-flex flex-wrap gap-2 w-100 align-items-center">
+              {quiz?.id ? <button className="btn btn-sm btn-outline-danger" onClick={deleteQuiz} disabled={saving}><i className="bi bi-trash me-1" />Delete</button> : null}
+              <span className="text-muted small ms-auto">{questions.length} question{questions.length !== 1 ? 's' : ''} · {total} marks</span>
+              <button className="btn btn-sm btn-outline-secondary" onClick={() => setOpen(false)} disabled={saving}>Cancel</button>
+              <button className="btn btn-sm btn-primary fw-600" onClick={save} disabled={saving || loading}>
+                {saving ? <><span className="spinner-border spinner-border-sm me-1" />Saving…</> : <><i className="bi bi-check me-1" />Save Quiz</>}
+              </button>
             </div>
+          }>
+          {loading ? (
+            <div className="p-4 text-muted text-center"><span className="spinner-border spinner-border-sm me-2" />Loading…</div>
           ) : (
-            <>
-              <div className="quiz-builder-head">
-                <span className="fw-700" style={{ fontSize: '0.875rem' }}>
-                  <i className="bi bi-patch-question-fill text-primary me-2" />
-                  {quiz ? 'Edit Quiz' : 'New Quiz'}
-                </span>
-                <div className="d-flex gap-2">
-                  {quiz && (
-                    <button className="btn btn-sm btn-outline-danger" onClick={deleteQuiz}>
-                      <i className="bi bi-trash" />
-                    </button>
-                  )}
-                  <button className="btn btn-sm btn-outline-secondary" onClick={() => setOpen(false)}>
-                    <i className="bi bi-x-lg" />
-                  </button>
-                </div>
+            <div className="quiz-builder-body">
+              <div className="row g-2 mb-2">
+                <div className="col-12 col-md-6"><label className="form-label fw-600 small mb-1">Quiz title</label>
+                  <input className="form-control form-control-sm" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Knowledge Check" /></div>
+                <div className="col-6 col-md-3"><label className="form-label fw-600 small mb-1">Pass mark (%)</label>
+                  <input type="number" className="form-control form-control-sm" min={0} max={100} value={passScore} onChange={e => setPassScore(Number(e.target.value))} /></div>
+                <div className="col-6 col-md-3"><label className="form-label fw-600 small mb-1">Attempts <span className="text-muted fw-400">(0 = unlimited)</span></label>
+                  <input type="number" className="form-control form-control-sm" min={0} value={maxAttempts} onChange={e => setMaxAttempts(Number(e.target.value))} /></div>
+                <div className="col-12"><label className="form-label fw-600 small mb-1">Instructions <span className="text-muted fw-400">(optional)</span></label>
+                  <textarea className="form-control form-control-sm" rows={2} value={instructions} onChange={e => setInstructions(e.target.value)} /></div>
               </div>
-              <div className="quiz-builder-settings">
-                <div style={{ flex: 2 }}>
-                  <label className="form-label fw-600 small mb-1">Quiz Title</label>
-                  <input className="form-control form-control-sm" value={title}
-                    onChange={e => setTitle(e.target.value)} placeholder="e.g. Knowledge Check" />
-                </div>
-                <div>
-                  <label className="form-label fw-600 small mb-1">Pass %</label>
-                  <input type="number" className="form-control form-control-sm" min={0} max={100}
-                    value={passMark} onChange={e => setPassMark(Number(e.target.value))} />
-                </div>
-                <div>
-                  <label className="form-label fw-600 small mb-1">Attempts</label>
-                  <input type="number" className="form-control form-control-sm" min={1}
-                    value={attempts} onChange={e => setAttempts(Number(e.target.value))} />
-                </div>
+              <div className="d-flex flex-wrap gap-3 mb-3" style={{ fontSize: '0.8rem' }}>
+                <label className="d-flex align-items-center gap-1 mb-0" style={{ cursor: 'pointer' }}><input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} />Shuffle questions</label>
+                <label className="d-flex align-items-center gap-1 mb-0" style={{ cursor: 'pointer' }}><input type="checkbox" checked={showCorrect} onChange={e => setShowCorrect(e.target.checked)} />Show correct answers after</label>
+                <label className="d-flex align-items-center gap-1 mb-0" style={{ cursor: 'pointer' }}><input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} />Required to complete the topic</label>
               </div>
-              <div className="d-flex gap-3 mb-3" style={{ fontSize: '0.8rem' }}>
-                <label className="d-flex align-items-center gap-1 mb-0" style={{ cursor: 'pointer' }}>
-                  <input type="checkbox" checked={shuffle} onChange={e => setShuffle(e.target.checked)} />
-                  Shuffle questions
-                </label>
-                <label className="d-flex align-items-center gap-1 mb-0" style={{ cursor: 'pointer' }}>
-                  <input type="checkbox" checked={showAnswers} onChange={e => setShowAnswers(e.target.checked)} />
-                  Show answers after
-                </label>
-              </div>
+
               <div className="quiz-ai-gen-row">
                 <span className="fw-600 small"><i className="bi bi-stars text-primary me-1" />AI Generate</span>
-                <input type="number" className="form-control form-control-sm" style={{ width: 60 }}
-                  min={1} max={20} value={genCount} onChange={e => setGenCount(Number(e.target.value))} title="# of questions" />
-                <select className="form-select form-select-sm" style={{ width: 160 }}
-                  value={genTypes} onChange={e => setGenTypes(e.target.value)}>
-                  <option value="mcq">MCQ only</option>
-                  <option value="true_false">True/False only</option>
-                  <option value="short_answer">Short Answer only</option>
-                  <option value="mcq,true_false">MCQ + T/F</option>
-                  <option value="mcq,short_answer">MCQ + Short</option>
-                  <option value="mcq,true_false,short_answer">All types</option>
+                <input type="number" className="form-control form-control-sm" style={{ width: 70 }} min={1} max={20} value={genCount} onChange={e => setGenCount(Number(e.target.value))} title="Number of questions" />
+                <select className="form-select form-select-sm" style={{ width: 'auto', minWidth: 150 }} value={genTypes} onChange={e => setGenTypes(e.target.value)}>
+                  <option value="mcq">MCQ only</option><option value="true_false">True/False only</option><option value="short_answer">Short answer only</option>
+                  <option value="mcq,true_false">MCQ + T/F</option><option value="mcq,short_answer">MCQ + Short</option><option value="mcq,true_false,short_answer">All types</option>
                 </select>
                 <button className="btn btn-sm btn-outline-primary" onClick={generateWithAI} disabled={generating}>
-                  {generating
-                    ? <><span className="spinner-border spinner-border-sm me-1" />Generating…</>
-                    : <><i className="bi bi-magic me-1" />Generate</>}
+                  {generating ? <><span className="spinner-border spinner-border-sm me-1" />Generating…</> : <><i className="bi bi-magic me-1" />Generate</>}
                 </button>
               </div>
-              <div className="quiz-questions-list">
-                {questions.length === 0 && (
-                  <div className="text-center text-muted small py-3">No questions yet.</div>
-                )}
+
+              <div className="quiz-questions-list px-0">
                 {questions.map((q, qi) => (
                   <div key={qi} className="quiz-question-editor">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <span className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '0.65rem' }}>Q{qi + 1}</span>
-                      <select className="form-select form-select-sm" style={{ width: 160 }}
-                        value={q.question_type} onChange={e => updateQuestion(qi, { question_type: e.target.value })}>
-                        {Object.entries(QTYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                      <span className="badge bg-primary" style={{ fontSize: '0.68rem' }}>Q{qi + 1}</span>
+                      <select className="form-select form-select-sm" style={{ width: 'auto', minWidth: 150 }} value={q.question_type} onChange={e => changeType(qi, e.target.value)}>
+                        {Object.entries(QUIZ_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
-                      <input type="number" className="form-control form-control-sm" style={{ width: 65 }}
-                        min={1} value={q.marks} title="Marks"
-                        onChange={e => updateQuestion(qi, { marks: Number(e.target.value) })} />
+                      <input type="number" className="form-control form-control-sm" style={{ width: 70 }} min={0.5} step={0.5} value={q.marks} title="Marks" onChange={e => patchQ(qi, { marks: Number(e.target.value) })} />
                       <span className="text-muted small">mark{q.marks !== 1 ? 's' : ''}</span>
-                      <button className="btn btn-sm btn-outline-danger ms-auto" onClick={() => removeQuestion(qi)}>
-                        <i className="bi bi-trash" />
-                      </button>
+                      <div className="ms-auto d-flex gap-1">
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => move(qi, -1)} disabled={qi === 0} title="Move up"><i className="bi bi-arrow-up" /></button>
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => move(qi, 1)} disabled={qi === questions.length - 1} title="Move down"><i className="bi bi-arrow-down" /></button>
+                        <button className="btn btn-sm btn-outline-danger" onClick={() => setQuestions(prev => prev.filter((_, k) => k !== qi))} title="Delete question"><i className="bi bi-trash" /></button>
+                      </div>
                     </div>
-                    <textarea className="form-control form-control-sm mb-2" rows={2}
-                      placeholder="Question text…" value={q.body}
-                      onChange={e => updateQuestion(qi, { body: e.target.value })}
-                      style={{ fontSize: '0.82rem', resize: 'vertical' }} />
-                    {q.question_type === 'mcq' && (
+                    <textarea className="form-control form-control-sm mb-2" rows={2} placeholder="Question text…" value={q.body} onChange={e => patchQ(qi, { body: e.target.value })} style={{ resize: 'vertical' }} />
+                    {(q.question_type === 'mcq' || q.question_type === 'multi_select') && (
                       <div className="quiz-options-editor">
+                        <div className="text-muted mb-1" style={{ fontSize: '0.72rem' }}>{q.question_type === 'mcq' ? 'Select the one correct option' : 'Tick every correct option'}</div>
                         {(q.options || []).map((opt: any, oi: number) => (
                           <div key={oi} className="d-flex align-items-center gap-2 mb-1">
-                            <input type="checkbox" checked={opt.is_correct} title="Correct answer"
-                              onChange={e => updateOption(qi, oi, { is_correct: e.target.checked })} />
-                            <input className="form-control form-control-sm" placeholder={`Option ${oi + 1}`}
-                              value={opt.text} style={{ fontSize: '0.8rem' }}
-                              onChange={e => updateOption(qi, oi, { text: e.target.value })} />
-                            {q.options.length > 2 && (
-                              <button className="btn btn-sm btn-outline-danger p-0 px-1" onClick={() => removeOption(qi, oi)}>
-                                <i className="bi bi-dash" />
-                              </button>
-                            )}
+                            <input type={q.question_type === 'mcq' ? 'radio' : 'checkbox'} name={`quiz-q${qi}`} checked={!!opt.is_correct} title="Correct answer" onChange={e => patchOpt(qi, oi, { is_correct: e.target.checked })} />
+                            <input className="form-control form-control-sm" placeholder={`Option ${oi + 1}`} value={opt.text} onChange={e => patchOpt(qi, oi, { text: e.target.value })} />
+                            {q.options.length > 2 && <button className="btn btn-sm btn-outline-danger px-2" onClick={() => delOpt(qi, oi)} title="Remove option"><i className="bi bi-dash" /></button>}
                           </div>
                         ))}
-                        <button className="btn btn-sm btn-link p-0" style={{ fontSize: '0.75rem' }} onClick={() => addOption(qi)}>
-                          <i className="bi bi-plus me-1" />Add option
-                        </button>
+                        <button className="btn btn-sm btn-link p-0" style={{ fontSize: '0.75rem' }} onClick={() => addOpt(qi)}><i className="bi bi-plus me-1" />Add option</button>
                       </div>
                     )}
                     {q.question_type === 'true_false' && (
-                      <div className="d-flex gap-2 mb-2">
-                        <select className="form-select form-select-sm" value={q.correct_answer || 'True'} style={{ width: 120 }}
-                          onChange={e => updateQuestion(qi, { correct_answer: e.target.value })}>
-                          <option value="True">True</option>
-                          <option value="False">False</option>
+                      <div className="d-flex gap-2 align-items-center mb-2">
+                        <select className="form-select form-select-sm" style={{ width: 120 }} value={String(q.correct_answer || 'True').toLowerCase() === 'false' ? 'False' : 'True'} onChange={e => patchQ(qi, { correct_answer: e.target.value })}>
+                          <option value="True">True</option><option value="False">False</option>
                         </select>
-                        <span className="text-muted small align-self-center">= Correct answer</span>
+                        <span className="text-muted small">= correct answer</span>
                       </div>
                     )}
-                    {q.question_type === 'short_answer' && (
-                      <input className="form-control form-control-sm mb-2"
-                        placeholder="Expected answer (keyword match)…" value={q.correct_answer || ''}
-                        style={{ fontSize: '0.8rem' }}
-                        onChange={e => updateQuestion(qi, { correct_answer: e.target.value })} />
+                    {(q.question_type === 'short_answer' || q.question_type === 'fill_blank') && (
+                      <input className="form-control form-control-sm mb-2" placeholder={q.question_type === 'fill_blank' ? 'Expected answer…' : 'Expected answer / key points (used as the marking guide)…'} value={q.correct_answer || ''} onChange={e => patchQ(qi, { correct_answer: e.target.value })} />
                     )}
-                    <input className="form-control form-control-sm" placeholder="Explanation (optional)…"
-                      value={q.explanation || ''} style={{ fontSize: '0.78rem' }}
-                      onChange={e => updateQuestion(qi, { explanation: e.target.value })} />
+                    <input className="form-control form-control-sm" placeholder="Explanation shown after answering (optional)…" value={q.explanation || ''} onChange={e => patchQ(qi, { explanation: e.target.value })} />
                   </div>
                 ))}
-                <button className="btn btn-sm btn-outline-secondary w-100 mt-2" onClick={addQuestion}>
+                <button className="btn btn-sm btn-outline-secondary w-100 mt-1" onClick={() => setQuestions(prev => [...prev, newQuizQuestion()])}>
                   <i className="bi bi-plus-circle me-1" />Add Question
                 </button>
               </div>
-              <div className="d-flex justify-content-end gap-2 mt-3 pt-3" style={{ borderTop: '1px solid var(--border, #2a2a3a)' }}>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => setOpen(false)}>Cancel</button>
-                <button className="btn btn-sm btn-primary fw-600" onClick={save} disabled={saving}>
-                  {saving
-                    ? <><span className="spinner-border spinner-border-sm me-1" />Saving…</>
-                    : <><i className="bi bi-check me-1" />Save Quiz</>}
-                </button>
-              </div>
-            </>
+            </div>
           )}
-        </div>
-      )}
+        </Modal>, document.body)}
     </div>
   );
 }
@@ -528,12 +501,22 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
-  const [step,     setStep]     = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The active tab lives in the URL (?step=n) so a refresh, or a shared link, returns to the same tab.
+  const [step,     setStepState] = useState(() => {
+    const n = Number(searchParams.get('step'));
+    return isEdit && Number.isInteger(n) && n >= 0 && n <= 4 ? n : 0;
+  });
+  const setStep = useCallback((n: number) => {
+    setStepState(n);
+    setSearchParams(prev => { const q = new URLSearchParams(prev); if (n > 0) q.set('step', String(n)); else q.delete('step'); return q; }, { replace: true });
+  }, [setSearchParams]);
   const [course,   setCourse]   = useState<Course | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags,     setTags]     = useState<Tag[]>([]);
   const [loading,  setLoading]  = useState(isEdit);
   const [saving,   setSaving]   = useState(false);
+  const [reviewIssues, setReviewIssues] = useState<any[]>([]);
   const [deleting, setDeleting] = useState(false);
 
   const [details, setDetails] = useState<Details>({
@@ -863,8 +846,18 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
       const r = await coursesApi.uploadContent(course.id, topicId, file);
       setTopicContents(prev => ({ ...prev, [topicId]: [...(prev[topicId] || []), r.data] }));
       toast.success('Content uploaded!');
-    } catch { toast.error('Upload failed'); }
+    } catch (e) { toast.error(apiError(e, 'Upload failed')); }
     finally { setUploadingContent(null); }
+  };
+  const toggleContentDownload = async (topicId: number, c: TopicContent) => {
+    if (!course) return;
+    const next = !c.allow_download;
+    setTopicContents(prev => ({ ...prev, [topicId]: (prev[topicId] || []).map(x => x.id === c.id ? { ...x, allow_download: next } : x) }));
+    try { await coursesApi.updateContentSettings(course.id, topicId, c.id, { allow_download: next }); }
+    catch (e) {
+      setTopicContents(prev => ({ ...prev, [topicId]: (prev[topicId] || []).map(x => x.id === c.id ? { ...x, allow_download: !next } : x) }));
+      toast.error(apiError(e, 'Could not change the download setting'));
+    }
   };
   const initTopicForm = (topicId: number) => {
     if (topicForms[topicId]) return;
@@ -937,10 +930,15 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
   const submitForApproval = async () => {
     if (!course) return;
     try {
-      await coursesApi.submitForApproval(course.id);
-      toast.success('Submitted for admin review!');
+      const r = await coursesApi.submitForApproval(course.id);
+      toast.success(r.data?.auto_approved ? 'Your course passed the review and is now live!' : (r.data?.message || 'Submitted for admin review!'));
       navigate('/creator/courses');
-    } catch (err: any) { toast.error(err.response?.data?.detail || 'Submission failed'); }
+    } catch (err: any) {
+      const d = err.response?.data?.detail;
+      const issues = (d?.report?.issues || []).filter((i: any) => i.severity === 'blocker');
+      if (issues.length) setReviewIssues(issues);
+      toast.error(typeof d === 'string' ? d : d?.message || 'Submission failed');
+    }
   };
   const publishDirectly = async () => {
     if (!course) return;
@@ -1345,7 +1343,7 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
                               <i className="bi bi-pencil-square me-1" />Text
                             </button>
 
-                            <QuizBuilderPanel topicId={topic.id} courseId={course.id} />
+                            <QuizBuilderPanel topicId={topic.id} courseId={course.id} initialHasQuiz={!!(topic as any).has_quiz} />
 
                             <button className="btn btn-sm btn-outline-danger" style={{ fontSize: '0.72rem' }}
                               onClick={() => deleteTopic(lesson.id, topic.id)} title="Delete topic">
@@ -1402,9 +1400,18 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
                                     {c.title || c.file_path}
                                   </span>
                                   <span className="badge bg-light text-muted" style={{ fontSize: '0.65rem' }}>{c.content_type}</span>
-                                  <span className="text-muted" style={{ fontSize: '0.72rem' }}>
-                                    <i className="bi bi-shield-lock me-1" />Protected
-                                  </span>
+                                  {c.content_type === 'text' ? (
+                                    <span className="text-muted" style={{ fontSize: '0.72rem' }}><i className="bi bi-shield-lock me-1" />Protected</span>
+                                  ) : (
+                                    <label className="d-inline-flex align-items-center gap-1 mb-0" style={{ fontSize: '0.72rem', cursor: 'pointer' }}
+                                      title="Off: learners can only view this inside Intellect. On: they can download it.">
+                                      <input type="checkbox" className="form-check-input mt-0" checked={!!c.allow_download}
+                                        onChange={() => toggleContentDownload(topic.id, c)} />
+                                      <span className={c.allow_download ? 'text-warning' : 'text-muted'}>
+                                        <i className={`bi ${c.allow_download ? 'bi-unlock' : 'bi-shield-lock'} me-1`} />{c.allow_download ? 'Downloadable' : 'Protected'}
+                                      </span>
+                                    </label>
+                                  )}
                                   {c.content_type === 'text' && (
                                     <button className="btn btn-sm btn-link text-primary p-0" title="Edit content"
                                       onClick={() => {
@@ -1839,14 +1846,20 @@ export default function CourseEditor({ permissions = CREATOR_PERMISSIONS }: Cour
 
               {!permissions.canPublishDirectly && (
                 <>
-                  {course.status !== 'pending' && course.status !== 'published' && (
+                  {course.status !== 'published' && (
                     <button className="btn btn-success fw-600" onClick={submitForApproval}>
-                      <i className="bi bi-send me-2" />Submit for Review
+                      <i className="bi bi-send me-2" />{course.status === 'pending' ? 'Re-submit for Review' : 'Submit for Review'}
                     </button>
                   )}
                   {course.status === 'pending' && (
                     <div className="alert alert-info mb-0 py-2 px-3" style={{ fontSize: '0.85rem' }}>
-                      <i className="bi bi-hourglass-split me-2" />Under review.
+                      <i className="bi bi-hourglass-split me-2" />Under review. Made more changes? Re-submit to refresh the request.
+                    </div>
+                  )}
+                  {reviewIssues.length > 0 && (
+                    <div className="alert alert-warning w-100 mb-0" style={{ fontSize: '0.85rem' }}>
+                      <div className="fw-600 mb-1">Please fix the following before submitting:</div>
+                      <ul className="mb-0 ps-3">{reviewIssues.map((i, k) => <li key={k}>{i.message}{i.where ? ` (${i.where})` : ''}</li>)}</ul>
                     </div>
                   )}
                   {course.status === 'published' && (

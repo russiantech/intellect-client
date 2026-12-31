@@ -81,7 +81,7 @@ export interface UseEnrollmentPaymentReturn {
 
 /* ── SDK loader ─────────────────────────────────────────────────────────── */
 
-function loadPaystackSDK(): Promise<boolean> {
+export function loadPaystackSDK(): Promise<boolean> {
   return new Promise(resolve => {
     if ((window as any).PaystackPop) { resolve(true); return; }
     const SRC = 'https://js.paystack.co/v2/inline.js';

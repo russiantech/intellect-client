@@ -1,7 +1,7 @@
 
 // v4 — fixed thumbnail URL handling throughout
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { coursesApi } from '@/services/api';
 import { Course } from '@/types';
@@ -66,6 +66,27 @@ export default function AdminCourses() {
   }>({ course: null, show: false });
   const [rejectionReason, setRejectionReason] = useState('');
   const [processing, setProcessing]           = useState(false);
+  const [report, setReport]                   = useState<any>(null);
+  const [reportLoading, setReportLoading]     = useState(false);
+  const [params, setParams]                   = useSearchParams();
+
+  // Run the automated review whenever a course is opened for approval.
+  useEffect(() => {
+    const id = approvalModal.show ? approvalModal.course?.id : undefined;
+    setReport(null);
+    if (!id) return;
+    setReportLoading(true);
+    coursesApi.reviewReport(id).then(r => setReport(r.data)).catch(() => {}).finally(() => setReportLoading(false));
+  }, [approvalModal.show, approvalModal.course?.id]);
+
+  // Notification links open the review directly: /admin/courses?review=<id>
+  useEffect(() => {
+    const rid = Number(params.get('review'));
+    if (!rid) return;
+    coursesApi.get(rid).then(r => { setApprovalModal({ course: r.data, show: true }); })
+      .catch(() => toast.error('Course not found'))
+      .finally(() => setParams(p => { const q = new URLSearchParams(p); q.delete('review'); return q; }, { replace: true }));
+  }, [params, setParams]);
 
   /* ── Load courses ──────────────────────────────────────────────────────── */
   const load = useCallback(() => {
@@ -399,6 +420,21 @@ export default function AdminCourses() {
                   )}
                 </div>
               </div>
+            </div>
+
+            <div className="mb-3">
+              <div className="fw-600 mb-2"><i className="bi bi-clipboard-check me-2" />Automated review
+                {report && <span className={`badge ms-2 ${report.verdict === 'pass' ? 'bg-success' : report.verdict === 'review' ? 'bg-warning text-dark' : 'bg-danger'}`}>
+                  {report.verdict === 'pass' ? 'No issues' : report.verdict === 'review' ? 'Needs a look' : 'Incomplete'}</span>}</div>
+              {reportLoading ? <div className="text-muted small">Checking the course…</div>
+                : report && (report.issues.length === 0
+                  ? <div className="text-muted small">Description, media, curriculum and content all look complete.</div>
+                  : <ul className="list-unstyled mb-0" style={{ fontSize: '0.84rem' }}>
+                      {report.issues.map((i: any, k: number) => (
+                        <li key={k} className="d-flex gap-2 mb-1">
+                          <span className={`badge ${i.severity === 'warning' ? 'bg-secondary' : i.severity === 'flag' ? 'bg-warning text-dark' : 'bg-danger'}`} style={{ height: 'fit-content' }}>{i.severity}</span>
+                          <span>{i.message}{i.where && <span className="text-muted"> · {i.where}</span>}</span></li>))}
+                    </ul>)}
             </div>
 
             <div>

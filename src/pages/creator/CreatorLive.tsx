@@ -8,6 +8,7 @@ import InviteePicker, { Person } from '@/components/shared/InviteePicker';
 import { apiError } from '@/utils/apiError';
 
 const blank = { title: '', start: '', end: '', meeting_link: '', recording_url: '', in_app: false, audience: 'enrolled', recording_visible: true };
+import SearchSelect from '@/components/shared/SearchSelect';
 import { shiftEnd } from '@/utils/sessionTimes';
 type Scope = 'course' | 'path' | 'standalone';
 
@@ -80,10 +81,10 @@ export default function CreatorLive() {
                 <div className="d-flex gap-2">
                   <select className="form-select" value={scope} onChange={e => { setScope(e.target.value as Scope); setForm(p => ({ ...p, audience: e.target.value === 'standalone' ? 'all' : 'enrolled' })); }}>
                     <option value="course" disabled={courses.length === 0}>A course</option><option value="path" disabled={paths.length === 0}>A learning path</option><option value="standalone">Standalone (no course)</option></select>
-                  {scope === 'course' && <select className="form-select" value={courseId} onChange={e => setCourseId(Number(e.target.value))}>
-                    {courses.map((c: any) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
-                  {scope === 'path' && <select className="form-select" value={pathId} onChange={e => setPathId(Number(e.target.value))}>
-                    {paths.map((c: any) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
+                  {scope === 'course' && <SearchSelect placeholder="Search your courses…" value={courseId} onChange={v => setCourseId(v === '' ? '' : Number(v))}
+                    options={courses.map((c: any) => ({ value: c.id, label: c.title }))} />}
+                  {scope === 'path' && <SearchSelect placeholder="Search your paths…" value={pathId} onChange={v => setPathId(v === '' ? '' : Number(v))}
+                    options={paths.map((c: any) => ({ value: c.id, label: c.title }))} />}
                 </div></div>
               <div className="col-md-6"><label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Who can join</label>
                 <select className="form-select" value={form.audience} onChange={e => setForm(p => ({ ...p, audience: e.target.value }))}>

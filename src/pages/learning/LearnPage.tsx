@@ -6,9 +6,10 @@ import {
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
-import { coursesApi, enrollmentsApi, aiApi, quizzesApi, projectsApi } from '@/services/api';
+import { coursesApi, enrollmentsApi, aiApi, quizzesApi, projectsApi, assessmentsApi } from '@/services/api';
 import { Course, Topic, TopicContent } from '@/types';
 import { Spinner } from '@/components/shared/index';
+import { apiError } from '@/utils/apiError';
 import '@/styles/pages/learning/LearnPage.css';
 import { usePageMeta } from '@/hooks/usePageMeta';
 
@@ -22,11 +23,10 @@ interface AiMsg { role: 'user' | 'assistant'; content: string; }
    Secure blob fetching
    ═══════════════════════════════════════════════════════════ */
 async function fetchSecureBlob(url: string): Promise<string> {
-  const token = localStorage.getItem('access_token');
-  const res = await fetch(url, {
-    credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  // The signed token in the URL is the entitlement check. Do NOT send credentials/Authorization: the server
+  // answers with a redirect to the storage CDN (Access-Control-Allow-Origin: *), which browsers reject for
+  // credentialed requests — that made uploaded files fail to display.
+  const res = await fetch(url, { credentials: 'omit' });
   if (!res.ok) throw new Error(`Failed to load media (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }
@@ -79,7 +79,9 @@ interface SecureVideoPlayerProps {
   onProgress?: (pct: number) => void;
 }
 function SecureVideoPlayer({ serverUrl, topicId, onProgress }: SecureVideoPlayerProps) {
-  const { blobUrl, loading, error } = useSecureMedia(serverUrl);
+  const blobUrl = serverUrl, loading = false;
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setError(null); }, [serverUrl]);
   const videoRef  = useRef<HTMLVideoElement>(null);
   const saveTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const resumed   = useRef(false);
@@ -151,6 +153,7 @@ function SecureVideoPlayer({ serverUrl, topicId, onProgress }: SecureVideoPlayer
         onEnded={handleEnded}
         onContextMenu={e => e.preventDefault()}
         onDragStart={e => e.preventDefault()}
+        onError={() => setError('Failed to load video')}
       />
     </div>
   );
@@ -182,7 +185,7 @@ function SecureImage({ serverUrl, alt }: { serverUrl: string; alt?: string }) {
 /* ═══════════════════════════════════════════════════════════
    SecurePdf
    ═══════════════════════════════════════════════════════════ */
-function SecurePdf({ serverUrl, title, onViewed }: { serverUrl: string; title?: string; onViewed?: () => void }) {
+function SecurePdf({ serverUrl, title, onViewed, canDownload, label = 'PDF' }: { serverUrl: string; title?: string; onViewed?: () => void; canDownload?: boolean; label?: string }) {
   const { blobUrl, loading, error } = useSecureMedia(serverUrl);
   useEffect(() => {
     if (!blobUrl) return;
@@ -192,22 +195,23 @@ function SecurePdf({ serverUrl, title, onViewed }: { serverUrl: string; title?: 
 
   if (loading) return (
     <div className="media-loading">
-      <span className="spinner-border spinner-border-sm text-primary" /> Loading PDF…
+      <span className="spinner-border spinner-border-sm text-primary" /> {label === 'PDF' ? 'Loading PDF…' : `Preparing ${label} preview… (first view can take a few seconds)`}
     </div>
   );
   if (error || !blobUrl) return (
     <div className="media-loading">
-      <i className="bi bi-file-earmark-pdf text-danger" style={{ fontSize: '1.5rem' }} /> Could not load PDF.
+      <i className="bi bi-file-earmark-pdf text-danger" style={{ fontSize: '1.5rem' }} /> Could not load {label === 'PDF' ? 'PDF' : 'the preview'}.
     </div>
   );
   return (
     <div className="learn-pdf-wrap">
       <iframe
-        src={blobUrl}
+        src={canDownload ? blobUrl : `${blobUrl}#toolbar=0&navpanes=0`}
         className="learn-pdf-viewer"
         title={title || 'PDF Document'}
         sandbox="allow-same-origin allow-scripts"
       />
+      {canDownload && <a className="btn btn-sm btn-outline-primary mt-2" href={blobUrl} download={title || 'document.pdf'}><i className="bi bi-download me-1" />Download</a>}
     </div>
   );
 }
@@ -216,7 +220,7 @@ function SecurePdf({ serverUrl, title, onViewed }: { serverUrl: string; title?: 
    AudioPlayer
    ═══════════════════════════════════════════════════════════ */
 function AudioPlayer({ serverUrl, onProgress }: { serverUrl: string; onProgress?: (pct: number) => void }) {
-  const { blobUrl, loading } = useSecureMedia(serverUrl);
+  const blobUrl = serverUrl, loading = false;
   const audioRef = useRef<HTMLAudioElement>(null);
   const maxPct   = useRef(0);
 
@@ -235,7 +239,7 @@ function AudioPlayer({ serverUrl, onProgress }: { serverUrl: string; onProgress?
   if (!blobUrl) return null;
   return (
     <div style={{ marginBottom: '1.25rem' }}>
-      <audio ref={audioRef} controls className="w-100"
+      <audio ref={audioRef} controls controlsList="nodownload" className="w-100" onContextMenu={e => e.preventDefault()}
         onTimeUpdate={handleTimeUpdate}
         onEnded={() => onProgress?.(100)}>
         <source src={blobUrl} />
@@ -258,11 +262,52 @@ function TextContent({ content, onConsumed }: { content: TopicContent; onConsume
 /* ═══════════════════════════════════════════════════════════
    renderContent — full-width + consumption tracking
    ═══════════════════════════════════════════════════════════ */
+/** Office/text files are read in-app as a view-only rendering; the original is offered only when the instructor allows it. */
+function OfficeFile({ content, label, canDl, serverUrl, onConsumed }: { content: TopicContent; label: string; canDl: boolean; serverUrl: string | null; onConsumed?: () => void }) {
+  return (
+    <div className="mb-3">
+      <div className="d-flex align-items-center gap-2 mb-2">
+        <i className={`bi ${label === 'presentation' ? 'bi-file-earmark-slides text-danger' : 'bi-file-earmark-text text-primary'}`} />
+        <span className="fw-600 small text-truncate">{content.title}</span>
+        {canDl && serverUrl && (
+          <button className="btn btn-sm btn-outline-primary ms-auto" onClick={() => downloadFile(serverUrl, content.title || 'file', undefined)}>
+            <i className="bi bi-download me-1" />Download original
+          </button>)}
+      </div>
+      <SecurePdf serverUrl={content.preview_url as string} title={content.title} onViewed={onConsumed} canDownload={false} label={label} />
+    </div>
+  );
+}
+
+function LockedFileCard({ content, icon, kind }: { content: TopicContent; icon: string; kind: string }) {
+  return (
+    <div key={content.id} className="learn-file-card">
+      <i className={`bi ${icon} text-muted learn-file-icon`} />
+      <div className="learn-file-info">
+        <div className="learn-file-name">{content.title || kind}</div>
+        <div className="learn-file-type">{kind} · downloads are turned off by your instructor</div>
+      </div>
+      <span className="ms-auto badge bg-secondary"><i className="bi bi-lock me-1" />Protected</span>
+    </div>
+  );
+}
+
+function downloadFile(serverUrl: string, name: string, onDone?: () => void) {
+  const url = `${serverUrl}${serverUrl.includes('?') ? '&' : '?'}dl=1`;
+  fetchSecureBlob(url).then(blob => {
+    const a = document.createElement('a');
+    a.href = blob; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(blob), 10000);
+  }).catch(() => toast.error('Download is not allowed for this file'));
+  onDone?.();
+}
+
 export function renderContent(content: TopicContent, onConsumed?: () => void) {
-  const serverUrl = content.url ||
-    (content.file_path
-      ? `${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/uploads/courses/content/${content.file_path}`
-      : null);
+  // Server-issued signed URL only. Legacy rows that still hold a bare filename fall back to the old path.
+  const legacy = content.file_path && !/^https?:/i.test(content.file_path)
+    ? `${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/uploads/courses/content/${content.file_path}` : null;
+  const serverUrl = content.url || legacy;
+  const canDl = !!content.can_download;
 
   switch (content.content_type) {
     case 'video':
@@ -272,33 +317,27 @@ export function renderContent(content: TopicContent, onConsumed?: () => void) {
         : null;
     case 'pdf':
       return serverUrl
-        ? <SecurePdf key={content.id} serverUrl={serverUrl} title={content.title} onViewed={onConsumed} />
+        ? <SecurePdf key={content.id} serverUrl={serverUrl} title={content.title} onViewed={onConsumed} canDownload={canDl} />
         : null;
     case 'image':
       return serverUrl
         ? <SecureImage key={content.id} serverUrl={serverUrl} alt={content.title} />
         : null;
     case 'ppt':
-      return serverUrl ? (
+      if (content.preview_url) return <OfficeFile key={content.id} content={content} label="presentation" canDl={canDl} serverUrl={serverUrl} onConsumed={onConsumed} />;
+      if (!serverUrl) return null;
+      return canDl ? (
         <div key={content.id} className="learn-file-card">
           <i className="bi bi-file-earmark-slides text-danger learn-file-icon" />
           <div className="learn-file-info">
             <div className="learn-file-name">{content.title || 'Presentation'}</div>
             <div className="learn-file-type">PowerPoint / Slides</div>
           </div>
-          <button className="btn btn-sm btn-primary ms-auto"
-            onClick={() => {
-              fetchSecureBlob(serverUrl).then(blob => {
-                const a = document.createElement('a');
-                a.href = blob; a.download = content.title || 'presentation.pptx'; a.click();
-                setTimeout(() => URL.revokeObjectURL(blob), 10000);
-              }).catch(() => toast.error('Download failed'));
-              onConsumed?.();
-            }}>
+          <button className="btn btn-sm btn-primary ms-auto" onClick={() => downloadFile(serverUrl, content.title || 'presentation.pptx', onConsumed)}>
             <i className="bi bi-download me-1" /> Download
           </button>
         </div>
-      ) : null;
+      ) : <LockedFileCard key={content.id} content={content} icon="bi-file-earmark-slides" kind="Presentation" />;
     case 'audio':
       return serverUrl
         ? <AudioPlayer key={content.id} serverUrl={serverUrl}
@@ -307,21 +346,15 @@ export function renderContent(content: TopicContent, onConsumed?: () => void) {
     case 'text':
       return <TextContent key={content.id} content={content} onConsumed={onConsumed} />;
     default:
-      return serverUrl ? (
+      if (content.preview_url) return <OfficeFile key={content.id} content={content} label="document" canDl={canDl} serverUrl={serverUrl} onConsumed={onConsumed} />;
+      if (!serverUrl) return null;
+      return canDl ? (
         <div key={content.id} style={{ marginBottom: '1.25rem' }}>
-          <button className="btn btn-outline-primary"
-            onClick={() => {
-              fetchSecureBlob(serverUrl).then(blob => {
-                const a = document.createElement('a');
-                a.href = blob; a.download = content.title || 'file'; a.click();
-                setTimeout(() => URL.revokeObjectURL(blob), 10000);
-              }).catch(() => toast.error('Download failed'));
-              onConsumed?.();
-            }}>
-            <i className="bi bi-file-earmark me-1" />Open {content.title || 'File'}
+          <button className="btn btn-outline-primary" onClick={() => downloadFile(serverUrl, content.title || 'file', onConsumed)}>
+            <i className="bi bi-download me-1" />Download {content.title || 'file'}
           </button>
         </div>
-      ) : null;
+      ) : <LockedFileCard key={content.id} content={content} icon="bi-file-earmark-lock" kind="Document" />;
   }
 }
 
@@ -331,6 +364,50 @@ export function renderContent(content: TopicContent, onConsumed?: () => void) {
    subtle notice prompting the creator to add one.
    Non-creators see nothing when there is no quiz.
    ═══════════════════════════════════════════════════════════ */
+/* ── Lesson assessments (student entry point) ── */
+const _lessonAssessCache = new Map<number, { t: number; data: any[] }>();   // short-lived; avoids refetch on sidebar re-render
+
+function LessonAssessments({ lessonId }: { lessonId: number }) {
+  const [items, setItems] = useState<any[]>(() => _lessonAssessCache.get(lessonId)?.data ?? []);
+  useEffect(() => {
+    const hit = _lessonAssessCache.get(lessonId);
+    if (hit && Date.now() - hit.t < 5000) { setItems(hit.data); return; }
+    let live = true;
+    assessmentsApi.getForLesson(lessonId)
+      .then(r => { const d = (r.data || []); _lessonAssessCache.set(lessonId, { t: Date.now(), data: d }); if (live) setItems(d); })
+      .catch(() => { /* optional section: stay hidden on error */ });
+    return () => { live = false; };
+  }, [lessonId]);
+  if (items.length === 0) return null;
+  return (
+    <div className="px-3 pb-2 pt-1" style={{ borderTop: '1px dashed var(--border)' }}>
+      <div className="fw-700 text-muted mb-1" style={{ fontSize: '.7rem', letterSpacing: '.04em', textTransform: 'uppercase' }}>
+        <i className="bi bi-clipboard-check me-1" />Assessments
+      </div>
+      {items.map(a => {
+        const m = a.my;
+        if (!m) {            // staff (creator / admin / tutor): preview the assessment as a student would see it
+          return (
+            <Link key={a.id} to={`/my-assessments/${a.id}/take`} className="d-flex align-items-center justify-content-between gap-2 py-1 text-decoration-none" style={{ fontSize: '.8rem' }}>
+              <span className="text-truncate" style={{ color: 'var(--text)' }}>{a.title}</span>
+              <span className="badge bg-secondary" style={{ fontSize: '.65rem' }}>Preview · {a.questions_count}q</span>
+            </Link>
+          );
+        }
+        const label = m.passed ? `Passed · ${Math.round(m.best_percentage ?? 0)}%`
+          : m.attempts_used ? `Best ${Math.round(m.best_percentage ?? 0)}% · ${m.attempts_used}/${a.max_attempts}`
+          : m.past_due ? 'Past due' : 'Not started';
+        return (
+          <Link key={a.id} to={`/my-assessments/${a.id}/take`} className="d-flex align-items-center justify-content-between gap-2 py-1 text-decoration-none" style={{ fontSize: '.8rem' }}>
+            <span className="text-truncate" style={{ color: 'var(--text)' }}>{a.title}</span>
+            <span className="badge" style={{ background: m.passed ? 'var(--success)' : 'var(--primary)', color: '#fff', fontSize: '.65rem', whiteSpace: 'nowrap' }}>{label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
 interface InlineQuizPlayerProps {
   topicId:          number;
   courseId:         number;
@@ -358,6 +435,7 @@ function InlineQuizPlayer({ topicId, courseId, isCreator, onQuizCompleted }: Inl
       .then(r => {
         const q = r.data?.quiz ?? (r.data?.id ? r.data : null);
         setQuiz(q ?? null);
+        setAttemptCount(q?.attempts_used ?? 0);      // survive a page refresh
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -414,7 +492,7 @@ function InlineQuizPlayer({ topicId, courseId, isCreator, onQuizCompleted }: Inl
         }
       }
     } catch (e: any) {
-      toast.error(e.response?.data?.detail || e.response?.data?.message || 'Submission failed');
+      toast.error(apiError(e, 'Submission failed'));
     } finally { setSubmitting(false); }
   };
  
@@ -775,7 +853,7 @@ function ProjectSubmissionPanel({ courseId }: { courseId: number }) {
     setExpanded(false);
     toast.success('Project submitted!');
   } catch (e: any) {
-    toast.error(e.response?.data?.detail || e.response?.data?.message || 'Submission failed');
+    toast.error(apiError(e, 'Submission failed'));
   } finally { setSaving(false); }
 };
 
@@ -1189,6 +1267,7 @@ export default function LearnPage() {
                     </div>
                   );
                 })}
+                {(course.is_enrolled || !isPreviewMode) && <LessonAssessments lessonId={lesson.id} />}
               </div>
             )}
           </div>

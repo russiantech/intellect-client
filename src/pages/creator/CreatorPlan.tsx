@@ -1,3 +1,4 @@
+import { loadPaystackSDK } from '@/hooks/useEnrollmentPayment';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -44,11 +45,34 @@ export default function CreatorPlan() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Confirm a finished payment with the server and refresh the plan (shared by the popup and the redirect fallback).
+  const confirm = async (reference: string) => {
+    setVerifying(true);
+    try {
+      const r = await creatorApi.planVerify(reference);
+      if (r.data?.paid) toast.success('Payment received — your plan is active');
+      else toast.error('Payment was not completed');
+      setData((d: any) => ({ ...(d || {}), ...r.data.plan }));
+    } catch (e) { toast.error(apiError(e, 'Could not confirm the payment. If you were charged it will activate shortly.')); }
+    finally { setVerifying(false); load(); }
+  };
+
+  // In-app checkout (Paystack inline popup) exactly like course enrolment; redirect only if the SDK is unavailable.
   const subscribe = async (plan: string) => {
     setBusy(plan);
     try {
       const r = await creatorApi.planCheckout({ plan, period, currency });
-      if (r.data?.authorization_url) window.location.href = r.data.authorization_url;
+      const { access_code, authorization_url, reference } = r.data || {};
+      const sdkOk = await loadPaystackSDK();
+      const Pop = (window as any).PaystackPop;
+      if (access_code && sdkOk && Pop) {
+        new Pop().checkout({
+          accessCode: access_code,
+          onSuccess: (tx: any) => confirm(tx?.reference || tx?.trxref || reference),
+          onCancel: () => toast('Payment cancelled.', { icon: 'ℹ️' }),
+          onError: (err: any) => toast.error(err?.message || 'Payment failed. Please try again.'),
+        });
+      } else if (authorization_url) window.location.href = authorization_url;
       else toast.error('Could not start checkout');
     } catch (e: any) { toast.error(apiError(e, 'Could not start checkout')); }
     finally { setBusy(null); }

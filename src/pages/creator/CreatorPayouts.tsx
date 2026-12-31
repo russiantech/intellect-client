@@ -8,7 +8,7 @@ import { EarningsPanel } from './CreatorPages';
 
 const naira = (n: number) => `₦${(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const errMsg = (e: any, fb: string) => { const d = e.response?.data?.detail; return typeof d === 'string' ? d : fb; };
-const badge: Record<string, string> = { paid: 'bg-success', processing: 'bg-info text-dark', held: 'bg-warning text-dark', failed: 'bg-danger', rejected: 'bg-danger' };
+const badge: Record<string, string> = { paid: 'bg-success', processing: 'bg-info text-dark', held: 'bg-warning text-dark', awaiting_manual: 'bg-info text-dark', manual_processing: 'bg-info text-dark', failed: 'bg-danger', rejected: 'bg-danger' };
 
 export default function CreatorPayouts() {
   const [data, setData] = useState<any>(null);
@@ -41,7 +41,7 @@ export default function CreatorPayouts() {
   const withdraw = async () => {
     setBusy(true);
     try { const r = await payoutsApi.withdraw(amount ? Number(amount) : undefined);
-      toast.success(r.data.status === 'held' ? 'Request received. It needs a quick admin review first' : 'Withdrawal started'); setAmount(''); load(); }
+      toast.success(r.data.status === 'held' ? 'Request received. It needs a quick admin review first' : ['awaiting_manual', 'manual_processing'].includes(r.data.status) ? 'Request received. Our team will pay it out and notify you' : 'Withdrawal started'); setAmount(''); load(); }
     catch (e: any) { toast.error(errMsg(e, 'Withdrawal failed')); } finally { setBusy(false); }
   };
   const toggleAuto = async (v: boolean) => { try { await payoutsApi.setAuto(v); load(); } catch (e: any) { toast.error(errMsg(e, 'Failed')); } };
@@ -112,8 +112,9 @@ export default function CreatorPayouts() {
           <tbody>{data.payouts.map((p: any) => (
             <tr key={p.id}><td>{new Date(p.created_at).toLocaleDateString('en-NG')}{p.source === 'auto' && <span className="badge bg-light text-dark ms-1">auto</span>}</td>
               <td>{naira(p.amount)}</td><td className="text-muted">{p.bank}</td>
-              <td><span className={`badge ${badge[p.status] || 'bg-secondary'}`}>{p.status === 'held' ? 'in review' : p.status}</span>
-                {(p.failure_reason || p.hold_reason) && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.failure_reason || p.hold_reason}</div>}</td></tr>
+              <td><span className={`badge ${badge[p.status] || 'bg-secondary'}`}>{({ held: 'in review', awaiting_manual: 'queued for payment', manual_processing: 'being processed' } as Record<string, string>)[p.status] || p.status}</span>
+                {p.status === 'paid' && p.channel && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.channel.replace(/_/g, ' ')}{p.channel_reference ? ` · ${p.channel_reference}` : ''}</div>}
+                {(p.failure_reason || (p.hold_reason && p.disbursement_mode !== 'manual')) && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.failure_reason || p.hold_reason}</div>}</td></tr>
           ))}</tbody></table></div></div>
       )}
       </>}
