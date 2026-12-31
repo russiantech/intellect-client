@@ -6,6 +6,10 @@ import toast from 'react-hot-toast';
 import { Spinner, Empty, CertCard, PageTitle, StatusBadge, Modal } from '@/components/shared/index';
 import { SubmissionResult, SubmissionBadge } from '@/components/assessments/SubmissionResult';
 import { apiError } from '@/utils/apiError';
+import RecommendedCourses from '@/components/shared/RecommendedCourses';
+import RecommendedPaths from '@/components/shared/RecommendedPaths';
+import Pagination from '@/components/shared/Pagination';
+import { useClientList } from '@/hooks/useClientList';
 
 // ── MY COURSES ───────────────────────────────────
 export function MyCourses() {
@@ -16,6 +20,7 @@ export function MyCourses() {
   useEffect(() => { enrollmentsApi.myCourses().then(r => setEnrollments(r.data || [])).finally(() => setLoading(false)); }, []);
 
   const filtered = filter === 'all' ? enrollments : enrollments.filter(e => filter === 'completed' ? e.status === 'completed' || e.progress_pct >= 100 : e.status === 'active' && e.progress_pct < 100);
+  const list = useClientList(filtered, (e: any) => e.course?.title || '', 12);
 
   return (
     <div className="fade-in">
@@ -25,12 +30,13 @@ export function MyCourses() {
           <button key={f} className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => setFilter(f)} style={{ borderRadius: 999, textTransform: 'capitalize' }}>{f}</button>
         ))}
       </div>
+      {enrollments.length > 6 && <input className="form-control mb-3" style={{ maxWidth: 320 }} placeholder="Search your courses…" value={list.input} onChange={e => list.setInput(e.target.value)} />}
       {loading ? <Spinner /> : filtered.length === 0 ? (
         <Empty icon="bi-book" title={filter === 'all' ? "You haven't enrolled in any courses yet" : `No ${filter} courses`}
           subtitle="Explore our course catalog to get started." action={{ label: 'Explore Courses', href: '/explore' }} />
       ) : (
         <div className="row g-3">
-          {filtered.map(e => (
+          {list.view.map(e => (
             <div className="col-12 col-md-6 col-lg-4" key={e.enrollment_id}>
               <div className="card h-100">
                 <div style={{ height: 160, overflow: 'hidden', borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
@@ -65,6 +71,11 @@ export function MyCourses() {
           ))}
         </div>
       )}
+      <Pagination page={list.page} pages={list.pages} onPageChange={list.setPage} ariaLabel="Course pages" />
+      {!loading && enrollments.length === 0 && (<>
+        <RecommendedCourses title="Picked for you" limit={4} />
+        <RecommendedPaths limit={3} />
+      </>)}
     </div>
   );
 }

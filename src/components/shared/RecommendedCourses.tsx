@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { communityApi } from '@/services/api';
 import CourseCard from '@/components/shared/CourseCard';
+import { getAnonId, trackingEnabled } from '@/utils/track';
 
 /** Personalised (or "similar to this course") picks, each with the real reason it was suggested. */
 export default function RecommendedCourses({ title = 'Recommended for you', similarTo, limit = 4 }: { title?: string; similarTo?: number; limit?: number }) {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
     let alive = true;
-    communityApi.recommended({ limit, similar_to: similarTo }).then(r => alive && setRows(r.data || [])).catch(() => alive && setRows([]));
+    communityApi.recommended({ limit, similar_to: similarTo, anon_id: trackingEnabled() ? getAnonId() : undefined }).then(r => alive && setRows(r.data || [])).catch(() => alive && setRows([]));
     return () => { alive = false; };
   }, [similarTo, limit]);
   if (rows.length === 0) return null;

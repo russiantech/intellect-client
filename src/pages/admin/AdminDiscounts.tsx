@@ -4,6 +4,7 @@ import { coursesApi, creatorApi, pathsApi, paymentsApi } from '@/services/api';
 import { Spinner, Empty, PageTitle, Modal } from '@/components/shared/index';
 import { useAuth } from '@/context/AuthContext';
 import { apiError } from '@/utils/apiError';
+import Pagination from '@/components/shared/Pagination';
 
 interface Opt { id: number; title: string }
 type Scope = 'selected' | 'all';
@@ -58,10 +59,19 @@ export default function AdminDiscounts() {
   const [pickC, setPickC] = useState<Opt[]>([]);
   const [pickP, setPickP] = useState<Opt[]>([]);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [totalCodes, setTotalCodes] = useState(0);
+  const [searchText, setSearchText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => { const t = setTimeout(() => { setSearch(searchText.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [searchText]);
 
   const load = () => {
     setLoading(true);
-    paymentsApi.listDiscounts().then(r => setDiscounts(unwrap(r).items || [])).catch(e => toast.error(apiError(e, 'Could not load discounts'))).finally(() => setLoading(false));
+    paymentsApi.listDiscounts({ page, per_page: 20, search: search || undefined }).then(r => {
+      const d = unwrap(r); setDiscounts(d.items || []); setPages(d.pages || 1); setTotalCodes(d.total || 0);
+    }).catch(e => toast.error(apiError(e, 'Could not load discounts'))).finally(() => setLoading(false));
   };
   const loadCourses = (q?: string) => {
     const req = isAdmin ? coursesApi.list({ per_page: 30, status: 'published', search: q || undefined }) : creatorApi.myCourses({ per_page: 100 });
@@ -71,24 +81,35 @@ export default function AdminDiscounts() {
     const req = isAdmin ? pathsApi.list({ per_page: 30, search: q || undefined }) : creatorApi.myPaths();
     req.then(r => setPaths(asList(r).map((p: any) => ({ id: p.id, title: p.title })))).catch(() => {});
   };
-  useEffect(load, []);
+  useEffect(load, [page, search]);
   useEffect(() => { if (showModal) { loadCourses(); loadPaths(); } }, [showModal]); // eslint-disable-line
 
-  const openNew = () => { setForm(blank); setScope('selected'); setPickC([]); setPickP([]); setShowModal(true); };
+  const openEdit = (d: any) => {
+    const day = (v?: string) => v ? v.slice(0, 10) : '';
+    setEditingId(d.id);
+    setForm({ code: d.code, description: d.description || '', discount_type: d.discount_type, value: String(d.value),
+      max_uses: d.max_uses ? String(d.max_uses) : '', valid_from: day(d.valid_from), valid_until: day(d.valid_until) });
+    setScope(d.applies_to === 'all' ? 'all' : 'selected');
+    setPickC((d.courses || []).map((c: any) => ({ id: c.id, title: c.title || `Course #${c.id}` })));
+    setPickP((d.paths || []).map((p: any) => ({ id: p.id, title: p.title || `Path #${p.id}` })));
+    setShowModal(true);
+  };
+  const openNew = () => { setEditingId(null); setForm(blank); setScope('selected'); setPickC([]); setPickP([]); setShowModal(true); };
   const create = async () => {
     if (scope === 'selected' && pickC.length + pickP.length === 0) return toast.error('Choose at least one course or path');
     setSaving(true);
     try {
-      await paymentsApi.createDiscount({
+      const body = {
         code: form.code.trim(), description: form.description || undefined, discount_type: form.discount_type, value: Number(form.value),
         max_uses: form.max_uses ? Number(form.max_uses) : undefined,
         valid_from: form.valid_from ? new Date(form.valid_from).toISOString() : undefined,
         valid_until: form.valid_until ? new Date(`${form.valid_until}T23:59:59`).toISOString() : undefined,
         applies_to: scope === 'all' ? 'all' : 'selected',
         course_ids: scope === 'all' ? [] : pickC.map(c => c.id), path_ids: scope === 'all' ? [] : pickP.map(p => p.id),
-      });
-      toast.success('Discount created'); setShowModal(false); load();
-    } catch (e) { toast.error(apiError(e, 'Could not create the discount')); } finally { setSaving(false); }
+      };
+      if (editingId) await paymentsApi.updateDiscount(editingId, body); else await paymentsApi.createDiscount(body);
+      toast.success(editingId ? 'Discount updated' : 'Discount created'); setShowModal(false); load();
+    } catch (e) { toast.error(apiError(e, editingId ? 'Could not update the discount' : 'Could not create the discount')); } finally { setSaving(false); }
   };
   const remove = async (d: any) => {
     if (!window.confirm(`Delete code ${d.code}?`)) return;
@@ -101,7 +122,9 @@ export default function AdminDiscounts() {
     <div className="fade-in">
       <PageTitle title="Discount Codes" subtitle={isAdmin ? 'Site-wide or targeted codes' : 'Codes for your courses and learning paths'}
         crumbs={[{ label: isAdmin ? 'Admin' : 'Creator' }, { label: 'Discounts' }]} />
-      <div className="d-flex justify-content-end mb-4"><button className="btn btn-primary btn-icon-start" onClick={openNew}><i className="bi bi-plus-circle" /> Create Code</button></div>
+      <div className="d-flex flex-wrap gap-2 justify-content-between mb-4">
+        <input className="form-control" style={{ maxWidth: 320 }} placeholder="Search codes…" value={searchText} onChange={e => setSearchText(e.target.value)} />
+        <button className="btn btn-primary btn-icon-start" onClick={openNew}><i className="bi bi-plus-circle" /> Create Code</button></div>
       {loading ? <Spinner /> : discounts.length === 0 ? <Empty icon="bi-tag" title="No discount codes" /> : (
         <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0 align-middle">
           <thead><tr><th>Code</th><th>Value</th><th>Applies to</th><th>Uses</th><th>Expires</th><th /></tr></thead>
@@ -113,12 +136,13 @@ export default function AdminDiscounts() {
                 {(d.courses?.length + d.paths?.length) > 1 && <span className="text-muted" style={{ fontSize: '.7rem' }}>{d.courses.length} courses · {d.paths.length} paths</span>}</td>
               <td style={{ fontSize: '0.8rem' }}>{d.used_count}{d.max_uses ? `/${d.max_uses}` : ''}</td>
               <td style={{ fontSize: '0.8rem' }}>{d.valid_until ? new Date(d.valid_until).toLocaleDateString() : 'No expiry'}</td>
-              <td className="text-end"><button className="btn btn-sm btn-outline-danger" aria-label="Delete" onClick={() => remove(d)}><i className="bi bi-trash" /></button></td>
+              <td className="text-end text-nowrap"><button className="btn btn-sm btn-outline-secondary me-1" aria-label="Edit" onClick={() => openEdit(d)}><i className="bi bi-pencil" /></button><button className="btn btn-sm btn-outline-danger" aria-label="Delete" onClick={() => remove(d)}><i className="bi bi-trash" /></button></td>
             </tr>))}</tbody></table></div></div>
       )}
-      <Modal show={showModal} onClose={() => setShowModal(false)} title="Create Discount Code" size="lg"
+      <Pagination page={page} pages={pages} onPageChange={setPage} ariaLabel="Discount pages" />
+      <Modal show={showModal} onClose={() => setShowModal(false)} title={editingId ? 'Edit Discount Code' : 'Create Discount Code'} size="lg"
         footer={<div className="d-flex gap-2 ms-auto"><button className="btn btn-outline-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={create} disabled={saving || !form.code.trim()}>{saving ? <span className="spinner-border spinner-border-sm me-1" /> : null}Create</button></div>}>
+          <button className="btn btn-primary" onClick={create} disabled={saving || !form.code.trim()}>{saving ? <span className="spinner-border spinner-border-sm me-1" /> : null}{editingId ? 'Save changes' : 'Create'}</button></div>}>
         <div className="row g-3">
           <div className="col-sm-6"><label className="form-label fw-600" style={{ fontSize: '0.8rem' }}>Code</label>
             <input className="form-control" placeholder="e.g. SAVE20" value={form.code} onChange={e => setForm(p => ({ ...p, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') }))} maxLength={50} /></div>

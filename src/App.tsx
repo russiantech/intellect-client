@@ -59,6 +59,7 @@ const AdminCategories     = lazy(() => import('@/pages/admin/AdminCategories'));
 const AdminSchedulesPage  = lazy(() => import('@/pages/admin/AdminSchedulesPage'));
 const AdminPartnership = lazy(() => import('@/pages/admin/AdminPartnership'));
 const AdminDiscounts  = lazy(() => import('@/pages/admin/AdminDiscounts'));
+const AdminUserEdit = lazy(() => import('@/pages/admin/AdminUserEdit'));
 const AdminCertificates = lazy(() => import('@/pages/admin/AdminCertificates'));
 const AdminSettings   = lazy(() => import('@/pages/admin/AdminSettings'));
 const CourseRevenueConfig = lazy(() => import('@/pages/admin/CourseRevenueConfig'));
@@ -221,6 +222,7 @@ export default function App() {
                 <Route path="/admin" element={<ProtectedRoute roles={['admin','super_admin']}><AdminDash /></ProtectedRoute>} />
                 <Route path="/admin/courses" element={<ProtectedRoute roles={['admin','super_admin']}><AdminCourses /></ProtectedRoute>} />
                 <Route path="/admin/users" element={<ProtectedRoute roles={['admin','super_admin']}><AdminUsers /></ProtectedRoute>} />
+                <Route path="/admin/users/:id/edit" element={<ProtectedRoute roles={['admin','super_admin']}><AdminUserEdit /></ProtectedRoute>} />
                 <Route path="/admin/enrollments" element={<ProtectedRoute roles={['admin','super_admin']}><AdminEnrollmentsPage /></ProtectedRoute>} />
                 <Route path="/admin/team-requests" element={<ProtectedRoute roles={['admin','super_admin']}><AdminTeamRequests /></ProtectedRoute>} />
                 <Route path="/admin/broadcast" element={<ProtectedRoute roles={['admin','super_admin']}><AdminBroadcast /></ProtectedRoute>} />

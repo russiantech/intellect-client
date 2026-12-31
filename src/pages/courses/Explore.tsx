@@ -43,6 +43,7 @@ import { categoryKey } from '@/utils/categoryKey';
 import { CourseCard, Spinner, Empty } from '@/components/shared/index';
 import '@/styles/pages/courses/Explore.css';
 import Pagination from '@/components/shared/Pagination';
+import { track } from '@/utils/track';
 
 /* ═══════════════════════════════════════════
    Constants
@@ -161,6 +162,7 @@ function SearchModal({ onClose }: SearchModalProps) {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchTrack = useRef<number | null>(null);
 
   useEffect(() => { inputRef.current?.focus(); loadIndex(); }, []);
 
@@ -174,9 +176,13 @@ function SearchModal({ onClose }: SearchModalProps) {
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (searchTrack.current) clearTimeout(searchTrack.current);
     const q = query.trim();
     if (!q) { setResults([]); setSearching(false); return; }
 
+    // remember what was searched once typing pauses
+    const st = window.setTimeout(() => { if (q.length >= 3) track({ type: 'search', query: q }); }, 1500);
+    searchTrack.current = st;
     // 1. answer instantly from the in-memory catalogue
     const local = searchLocal(q);
     setResults(local); setActiveIdx(0);
@@ -196,6 +202,7 @@ function SearchModal({ onClose }: SearchModalProps) {
   }, [query]);
 
   const goToCourse = useCallback((course: Course) => {
+    track({ type: 'click', course_id: course.id });
     navigate(`/courses/${course.slug || course.id}`);
     onClose();
   }, [navigate, onClose]);

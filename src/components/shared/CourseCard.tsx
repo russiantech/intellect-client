@@ -11,6 +11,7 @@
 import React, { useMemo, useState, useCallback, useRef } from 'react';
 import { money } from '@/utils/money';
 import { Link } from 'react-router-dom';
+import { track } from '@/utils/track';
 import { resolveImage } from '@/utils/resolveImage';   // adjust path as needed
 import type { Course } from '@/types';                  // adjust path as needed
 
@@ -103,7 +104,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, onEnroll: _onEnr
     <div className="course-card">
 
       {/* ── Thumbnail ──────────────────────────────────────────────────── */}
-      <Link to={courseLink} style={{ textDecoration: 'none', display: 'block' }}>
+      <Link to={courseLink} onClick={() => track({ type: 'click', course_id: course.id })} style={{ textDecoration: 'none', display: 'block' }}>
         <div style={{ position: 'relative', overflow: 'hidden' }}>
           {/* Wave shimmer — shown until thumb loads or on error */}
           {thumbSrc && !thumbLoaded && (

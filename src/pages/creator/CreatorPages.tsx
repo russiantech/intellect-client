@@ -3,15 +3,19 @@ import { money } from '@/utils/money';
 import { Link } from 'react-router-dom';
 import { creatorApi } from '@/services/api';
 import { Spinner, Empty, PageTitle, StatusBadge, Avatar } from '@/components/shared/index';
+import Pagination from '@/components/shared/Pagination';
+import { useClientList } from '@/hooks/useClientList';
 
 export function CreatorCourses() {
   const [courses, setCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { creatorApi.myCourses().then(r => setCourses(r.data.items || [])).finally(() => setLoading(false)); }, []);
+  const list = useClientList(courses, (c: any) => `${c.title} ${c.status}`);
   return (
     <div className="fade-in">
       <PageTitle title="My Courses" crumbs={[{ label: 'Creator', href: '/creator' }, { label: 'Courses' }]} />
-      <div className="d-flex justify-content-end mb-4">
+      <div className="d-flex flex-wrap gap-2 justify-content-between mb-4">
+        <input className="form-control" style={{ maxWidth: 320 }} placeholder="Search your courses…" value={list.input} onChange={e => list.setInput(e.target.value)} />
         <Link to="/creator/courses/new" className="btn btn-primary btn-icon-start"><i className="bi bi-plus-circle" /> Create Course</Link>
       </div>
       {loading ? <Spinner /> : courses.length === 0 ? (
@@ -23,7 +27,7 @@ export function CreatorCourses() {
           <table className="table mb-0">
             <thead><tr><th>Course</th><th>Status</th><th>Price</th><th>Enrolled</th><th>Earnings</th><th>Actions</th></tr></thead>
             <tbody>
-              {courses.map((c: any) => (
+              {list.view.map((c: any) => (
                 <tr key={c.id}>
                   <td>
                     <div className="fw-600" style={{ fontSize: '0.875rem' }}>{c.title}</div>
@@ -45,6 +49,7 @@ export function CreatorCourses() {
           </table>
         </div>
       )}
+      <Pagination page={list.page} pages={list.pages} onPageChange={list.setPage} ariaLabel="Course pages" />
     </div>
   );
 }
@@ -53,15 +58,17 @@ export function CreatorStudents() {
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => { creatorApi.students().then(r => setStudents(r.data || [])).finally(() => setLoading(false)); }, []);
+  const list = useClientList(students, (s: any) => `${s.student?.name || ''} ${s.student?.email || ''} ${s.course?.title || ''}`);
   return (
     <div className="fade-in">
       <PageTitle title="My Students" subtitle={`${students.length} enrolled students across all your courses`} />
+      {students.length > 0 && <input className="form-control mb-3" style={{ maxWidth: 320 }} placeholder="Search students or courses…" value={list.input} onChange={e => list.setInput(e.target.value)} />}
       {loading ? <Spinner /> : students.length === 0 ? <Empty icon="bi-people" title="No students yet" subtitle="Students who enroll in your courses will appear here." /> : (
         <div className="card overflow-hidden">
           <table className="table mb-0">
             <thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Enrolled</th></tr></thead>
             <tbody>
-              {students.map((s: any, i: number) => (
+              {list.view.map((s: any, i: number) => (
                 <tr key={i}>
                   <td>
                     <div className="d-flex align-items-center gap-2">
@@ -88,6 +95,7 @@ export function CreatorStudents() {
           </table>
         </div>
       )}
+      <Pagination page={list.page} pages={list.pages} onPageChange={list.setPage} ariaLabel="Student pages" />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '@/services/api';
+import SimplePager from '@/components/shared/SimplePager';
 import toast from 'react-hot-toast';
 import { payoutsApi } from '@/services/api';
 import { Spinner, Empty, PageTitle } from '@/components/shared/index';
@@ -38,6 +39,11 @@ export default function AdminPayouts() {
   const [status, setStatus] = useState('held');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pg, setPg] = useState(1);
+  const [searchText, setSearchText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => { const t = setTimeout(() => { setSearch(searchText.trim()); setPg(1); }, 300); return () => clearTimeout(t); }, [searchText]);
+  useEffect(() => { setPg(1); }, [tab, status]);
   const [pay, setPay] = useState<any>(null);            // payout open in the manual-disbursement modal
   const [form, setForm] = useState({ channel: 'bank_transfer', reference: '', comment: '' });
   const [events, setEvents] = useState<any[]>([]);
@@ -49,12 +55,12 @@ export default function AdminPayouts() {
 
   const load = () => {
     setLoading(true);
-    const req = tab === 'payouts' ? payoutsApi.adminList(status || undefined).then(r => setRows(r.data || []))
-      : tab === 'refunds' ? payoutsApi.adminPayments().then(r => setPays(r.data || []))
+    const req = tab === 'payouts' ? payoutsApi.adminList(status || undefined, pg, search).then(r => setRows(r.data || []))
+      : tab === 'refunds' ? payoutsApi.adminPayments('successful', pg).then(r => setPays(r.data || []))
       : payoutsApi.adminSettings().then(r => setCfg(r.data));
     req.catch(() => toast.error('Failed to load')).finally(() => setLoading(false));
   };
-  useEffect(load, [tab, status]);
+  useEffect(load, [tab, status, pg, search]);
   const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); toast.success(ok); load(); } catch (e: any) { toast.error(errMsg(e, 'Failed')); } };
 
   const refund = (p: any) => {
@@ -86,6 +92,7 @@ export default function AdminPayouts() {
           <button className="btn btn-outline-secondary" onClick={async () => { try { const r = await api.get('/payouts/admin/export.csv', { params: status ? { status } : {}, responseType: 'blob' });
             const a = document.createElement('a'); a.href = URL.createObjectURL(r.data); a.download = 'payouts.csv'; a.click(); URL.revokeObjectURL(a.href); } catch { toast.error('Export failed'); } }}><i className="bi bi-download me-1" />Export CSV</button>
         </div>
+        {tab === 'payouts' && <input className="form-control mb-3" style={{ maxWidth: 340 }} placeholder="Search creator, email or reference…" value={searchText} onChange={e => setSearchText(e.target.value)} />}
         {rows.length === 0 ? <Empty icon="bi-cash-stack" title="Nothing here" /> : (
           <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0" style={{ fontSize: '0.85rem' }}>
             <thead><tr><th>Creator</th><th>Amount</th><th>Bank</th><th>Refund rate</th><th>Status</th><th /></tr></thead>
@@ -100,18 +107,20 @@ export default function AdminPayouts() {
                   {p.status === 'held' && <>
                     <button className="btn btn-sm btn-primary me-1" onClick={() => act(() => payoutsApi.adminApprove(p.id), 'Approved and sent')}>Approve</button>
                     <button className="btn btn-sm btn-outline-danger me-1" onClick={() => act(() => payoutsApi.adminReject(p.id, 'Rejected after review'), 'Rejected')}>Reject</button></>}
-                  <button className="btn btn-sm btn-outline-secondary" onClick={() => act(() => payoutsApi.adminFreeze(p.user.id, true, 'Under review'), 'Account paused')}>Pause account</button>
+                  <button className="btn btn-sm btn-outline-secondary" onClick={() => act(() => payoutsApi.adminFreeze(p.user.id, !p.account_frozen, p.account_frozen ? undefined : 'Under review'), p.account_frozen ? 'Payout account restored' : 'Payout account paused')}>{p.account_frozen ? 'Unpause account' : 'Pause account'}</button>
                 </td></tr>))}</tbody></table></div></div>)}
-      </>) : tab === 'refunds' ? (
-        pays.length === 0 ? <Empty icon="bi-receipt" title="No sales yet" /> : (
+        <SimplePager page={pg} count={rows.length} perPage={50} onChange={setPg} />
+      </>) : tab === 'refunds' ? (<>
+        {pays.length === 0 ? <Empty icon="bi-receipt" title="No sales yet" /> : (
           <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0" style={{ fontSize: '0.85rem' }}>
             <thead><tr><th>Date</th><th>Buyer</th><th>Item</th><th>Amount</th><th>Refund period</th><th /></tr></thead>
             <tbody>{pays.map(p => (
               <tr key={p.id}><td>{new Date(p.created_at).toLocaleDateString('en-NG')}</td><td>{p.buyer.name || p.buyer.username}</td>
                 <td className="text-truncate" style={{ maxWidth: 220 }}>{p.item}</td><td>{naira(p.amount)}</td>
                 <td>{p.within_window ? <span className="badge bg-success">open until {new Date(p.refundable_until).toLocaleDateString('en-NG')}</span> : <span className="badge bg-secondary">ended</span>}</td>
-                <td className="text-end"><button className="btn btn-sm btn-outline-danger" onClick={() => refund(p)}>{p.within_window ? 'Refund' : 'Refund (override)'}</button></td></tr>))}</tbody></table></div></div>)
-      ) : cfg && (
+                <td className="text-end"><button className="btn btn-sm btn-outline-danger" onClick={() => refund(p)}>{p.within_window ? 'Refund' : 'Refund (override)'}</button></td></tr>))}</tbody></table></div></div>)}
+        <SimplePager page={pg} count={pays.length} perPage={50} onChange={setPg} />
+      </>) : cfg && (
         <div className="card p-3 p-md-4" style={{ maxWidth: 760 }}>
           <div className="mb-3"><label className="form-label small fw-600 mb-1">Disbursement mode</label>
             <select className="form-select" style={{ maxWidth: 320 }} value={cfg.payout_mode || 'auto'} onChange={e => setCfg((c: any) => ({ ...c, payout_mode: e.target.value }))}>

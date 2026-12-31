@@ -34,6 +34,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { money, setActiveCurrency } from '@/utils/money';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { track } from '@/utils/track';
 import CourseLiveSessions from '@/components/shared/CourseLiveSessions';
 import { categoryHref } from '@/utils/categoryKey';
 import CourseCommunity from '@/components/shared/CourseCommunity';
@@ -434,6 +435,7 @@ export default function CourseDetail() {
         }
       : null,
   });
+  useEffect(() => { if (course?.id) track({ type: 'view', course_id: course.id }); }, [course?.id]);
   const [openLesson,   setOpenLesson]   = useState<number | null>(0);
   const [discountCode, setDiscountCode] = useState('');
   const [discountInfo, setDiscountInfo] = useState<any>(null);

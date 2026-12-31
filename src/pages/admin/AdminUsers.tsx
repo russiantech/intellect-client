@@ -11,7 +11,7 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { usersApi, adminApi } from '@/services/api';
@@ -35,6 +35,7 @@ import { useAuth } from '@/context/AuthContext';
 
 const PER_PAGE = 20;
 const ROLES = ['student', 'tutor', 'creator', 'partner', 'admin', 'super_admin'] as const;
+const ROLE_LABEL: Record<string, string> = { student: 'Students', tutor: 'Tutors', creator: 'Creators', partner: 'Partners', admin: 'Admins', super_admin: 'Super admins' };
 
 /* ═══════════════════════════════════════════
    Helpers
@@ -96,7 +97,16 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'paused'>('');
+  const [sort, setSort] = useState('newest');
+  const [searchText, setSearchText] = useState('');
+  const [stats, setStats] = useState<any>(null);
   const [page, setPage] = useState(1);
+
+  // type freely; the list is requested once typing pauses
+  useEffect(() => { const t = setTimeout(() => { setSearch(searchText.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [searchText]);
+  const loadStats = useCallback(() => { usersApi.stats().then(r => setStats(r.data)).catch(() => {}); }, []);
+  useEffect(() => { loadStats(); }, [loadStats]);
 
   // Enrollment tracking modal
   const [enrollmentModal, setEnrollmentModal] = useState<{
@@ -113,26 +123,35 @@ export default function AdminUsers() {
   const { canImpersonate, impersonate } = useImpersonation();
   const { user: currentUser } = useAuth();
 
+  const reqId = useRef(0);
   const load = useCallback(() => {
+    const id = ++reqId.current;          // ignore answers that arrive after a newer request
     setLoading(true);
     usersApi.listUsers({
       page,
       per_page: PER_PAGE,
       search: search || undefined,
       role: roleFilter || undefined,
+      active: statusFilter ? statusFilter === 'active' : undefined,
+      sort,
     }).then(r => {
+      if (id !== reqId.current) return;
       setUsers(r.data.items || []);
       setTotal(r.data.total || 0);
-    }).finally(() => setLoading(false));
-  }, [page, search, roleFilter]);
+    }).finally(() => { if (id === reqId.current) setLoading(false); });
+  }, [page, search, roleFilter, statusFilter, sort]);
 
   useEffect(() => { load(); }, [load]);
 
   const handleToggle = async (u: User) => {
+    if (u.is_active && !window.confirm(`Pause ${u.name || u.username}? They will not be able to sign in until the account is restored.`)) return;
     try {
-      await usersApi.toggleActive(u.id);
-      toast.success('User status updated');
-      load();
+      const r = await usersApi.toggleActive(u.id);
+      const now = r.data?.is_active ?? !u.is_active;
+      setUsers(list => list.map(x => x.id === u.id ? { ...x, is_active: now } : x));   // no refetch needed
+      toast.success(now ? 'Account restored' : 'Account paused');
+      loadStats();
+      if (statusFilter) load();
     } catch (err: any) {
       toast.error(err?.response?.data?.detail || err?.message || 'Toggle failed');
     }
@@ -181,7 +200,7 @@ export default function AdminUsers() {
     <div className="fade-in">
       <PageTitle
         title="Manage Users"
-        subtitle={`${total} total users`}
+        subtitle={`${stats?.total ?? total} total users`}
         crumbs={[{ label: 'Admin' }, { label: 'Users' }]}
       />
 
@@ -190,23 +209,31 @@ export default function AdminUsers() {
         <div className="p-3 d-flex flex-wrap gap-3 align-items-center">
           <div style={{ flex: '1 1 260px' }}>
             <SearchInput
-              value={search}
-              onChange={v => { setSearch(v); setPage(1); }}
+              value={searchText}
+              onChange={v => setSearchText(v)}
               placeholder="Search users by name, email, or username"
             />
           </div>
-          <select
-            className="form-select"
-            style={{ width: 'auto', minWidth: 160 }}
-            value={roleFilter}
-            onChange={e => { setRoleFilter(e.target.value); setPage(1); }}
-          >
-            <option value="">All Roles</option>
-            {ROLES.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+          <select className="form-select" style={{ width: 'auto', minWidth: 140 }} value={statusFilter}
+            onChange={e => { setStatusFilter(e.target.value as any); setPage(1); }}>
+            <option value="">All statuses</option><option value="active">Active</option><option value="paused">Paused</option>
+          </select>
+          <select className="form-select" style={{ width: 'auto', minWidth: 140 }} value={sort}
+            onChange={e => { setSort(e.target.value); setPage(1); }}>
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option><option value="last_seen">Last seen</option>
           </select>
           <span className="text-muted rounded-pill border px-3" style={{ fontSize: '0.8rem' }}>
             {total} user{total !== 1 ? 's' : ''}
           </span>
+        </div>
+        <div className="px-3 pb-3 d-flex flex-wrap gap-2">
+          {[['', 'All', stats?.total], ...ROLES.map(r => [r, ROLE_LABEL[r], stats?.roles?.[r]])].map(([k, label, n]: any) => (
+            <button key={k || 'all'} type="button" onClick={() => { setRoleFilter(k); setPage(1); }}
+              className={`btn btn-sm rounded-pill ${roleFilter === k ? 'btn-primary' : 'btn-outline-secondary'}`}>
+              {label}{n !== undefined && <span className="ms-1 opacity-75">{n}</span>}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -259,7 +286,7 @@ export default function AdminUsers() {
                           className={`badge ${u.is_active ? 'bg-success' : 'bg-secondary'}`}
                           style={{ fontSize: '0.65rem', width: 'fit-content' }}
                         >
-                          {u.is_active ? 'Active' : 'Inactive'}
+                          {u.is_active ? 'Active' : 'Paused'}
                         </span>
                         <OnlineStatus user={u} />
                         {u.email_verified && (
@@ -312,9 +339,10 @@ export default function AdminUsers() {
                         <button
                           className={`btn btn-sm ${u.is_active ? 'btn-outline-danger' : 'btn-outline-success'}`}
                           onClick={() => handleToggle(u)}
-                          title={u.is_active ? 'Deactivate' : 'Activate'}
+                          title={u.is_active ? 'Pause account' : 'Unpause account'}
+                          disabled={u.id === currentUser?.id}
                         >
-                          <i className={`bi ${u.is_active ? 'bi-person-x' : 'bi-person-check'}`} />
+                          <i className={`bi ${u.is_active ? 'bi-pause-circle' : 'bi-play-circle'} me-1`} />{u.is_active ? 'Pause' : 'Unpause'}
                         </button>
                       </div>
                     </td>

@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { money } from '@/utils/money';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { track } from '@/utils/track';
 import { pathsApi } from '@/services/api';
 import { LearningPath, Course } from '@/types';
 import { Spinner, StatusBadge, RatingStars, Avatar } from '@/components/shared/index';
@@ -693,7 +694,7 @@ export default function PathDetail() {
     setError(false);
     pathsApi
       .get(slug)
-      .then(r  => setPath(r.data))
+      .then(r  => { setPath(r.data); if (r.data?.id) track({ type: 'view', path_id: r.data.id }); })
       .catch(() => { setError(true); navigate('/paths'); })
       .finally(() => setLoading(false));
   }, [slug, navigate]);

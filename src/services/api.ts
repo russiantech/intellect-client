@@ -180,6 +180,7 @@ export const usersApi = {
   getUser:          (id: number)                => api.get(`/users/${id}`),
   adminUpdateUser:  (id: number, data: any)     => api.put(`/users/${id}/admin`, data),
   toggleActive:     (id: number)                => api.post(`/users/${id}/toggle-active`),
+  stats:            ()                          => api.get('/users/stats/summary'),
   assignRole:       (id: number, role: string)  => api.post(`/users/${id}/assign-role`, null, { params: { role_name: role } }),
   removeRole:       (id: number, role: string)  => api.delete(`/users/${id}/remove-role/${role}`),
 };
@@ -317,7 +318,8 @@ export const communityApi = {
   comments:   (courseId: number, page = 1) => api.get(`/community/courses/${courseId}/comments`, { params: { page } }),
   postComment:(courseId: number, data: { rating: number; comment?: string }) => api.post(`/community/courses/${courseId}/comments`, data),
   deleteComment: (id: number) => api.delete(`/community/comments/${id}`),
-  recommended: (params?: { limit?: number; similar_to?: number }) => api.get('/recommendations/courses', { params }),
+  recommended: (params?: { limit?: number; similar_to?: number; anon_id?: string }) => api.get('/recommendations/courses', { params }),
+  recommendedPaths: (params?: { limit?: number; anon_id?: string }) => api.get('/recommendations/paths', { params }),
 };
 
 // ─── PAYOUTS ─────────────────────────────────────
@@ -328,7 +330,7 @@ export const payoutsApi = {
   saveAccount: (data: any)       => api.put('/payouts/account', data),
   setAuto:   (auto_payout: boolean) => api.patch('/payouts/account', { auto_payout }),
   withdraw:  (amount?: number)   => api.post('/payouts/withdraw', amount ? { amount } : {}),
-  adminList: (status?: string)   => api.get('/payouts/admin/list', { params: status ? { status } : {} }),
+  adminList: (status?: string, page = 1, search?: string) => api.get('/payouts/admin/list', { params: { ...(status ? { status } : {}), page, search: search || undefined } }),
   adminApprove: (id: number)     => api.post(`/payouts/admin/${id}/approve`),
   adminReject:  (id: number, reason?: string) => api.post(`/payouts/admin/${id}/reject`, { reason }),
   adminManualStart:   (id: number, comment?: string) => api.post(`/payouts/admin/${id}/manual/start`, { comment }),
@@ -340,7 +342,7 @@ export const payoutsApi = {
   adminRunAuto: ()               => api.post('/payouts/admin/run-auto'),
   adminSettings: ()              => api.get('/payouts/admin/settings'),
   adminSaveSettings: (data: any) => api.put('/payouts/admin/settings', data),
-  adminPayments: (status = 'successful') => api.get('/payouts/admin/payments', { params: { status } }),
+  adminPayments: (status = 'successful', page = 1) => api.get('/payouts/admin/payments', { params: { status, page } }),
   adminRefund: (id: number, data: { reason?: string; gateway_refund?: boolean; force?: boolean }) => api.post(`/payouts/admin/payments/${id}/refund`, data),
 };
 
@@ -519,7 +521,8 @@ export const paymentsApi = {
   history:         () => api.get('/payments/history'),
   validateDiscount:(data: any)        => api.post('/payments/discounts/validate', data),
   createDiscount:  (data: any)        => api.post('/payments/discounts', data),
-  listDiscounts:   () => api.get('/payments/discounts'),
+  listDiscounts:   (params?: any) => api.get('/payments/discounts', { params }),
+  updateDiscount:  (id: number, data: any) => api.put(`/payments/discounts/${id}`, data),
   deleteDiscount:  (id: number)       => api.delete(`/payments/discounts/${id}`),
   adminRevenue:    (params?: any)     => api.get('/payments/admin/revenue', { params }),
   listPlans:       (params?: any)     => api.get('/payments/plans', { params }),
