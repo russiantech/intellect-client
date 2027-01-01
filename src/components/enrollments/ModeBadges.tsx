@@ -1,0 +1,17 @@
+/** Small badges that show how someone enrolled (mode and source). */
+export function ModeBadge({ mode }: { mode?: string }) {
+  const led = mode === 'instructor_led';
+  return (
+    <span className={`badge ${led ? 'bg-warning text-dark' : 'bg-secondary'}`} style={{ fontSize: '0.68rem' }}>
+      <i className={`bi ${led ? 'bi-person-video3' : 'bi-clock-history'} me-1`} />
+      {led ? 'Instructor-led' : 'Self-paced'}
+    </span>
+  );
+}
+
+const SOURCE_LABEL: Record<string, string> = { free: 'Free', paid: 'Paid', admin: 'Admin assigned', path: 'Via path' };
+
+export function SourceBadge({ source }: { source?: string | null }) {
+  if (!source) return null;
+  return <span className="badge bg-light text-dark border" style={{ fontSize: '0.68rem' }}>{SOURCE_LABEL[source] || source}</span>;
+}

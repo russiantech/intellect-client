@@ -68,6 +68,8 @@ const CourseRevenueConfig = lazy(() => import('@/pages/admin/CourseRevenueConfig
 const CreatorCourses  = lazy(() => import('@/pages/creator/CreatorCourses'));
 // const CourseEditor    = lazy(() => import('@/pages/creator/CourseEditor'));
 const CreatorStudents = lazy(() => import('@/pages/creator/CreatorStudents'));
+const CreatorEnrollments = lazy(() => import('@/pages/creator/CreatorEnrollments'));
+const AdminUserEnrollments = lazy(() => import('@/pages/admin/AdminUserEnrollments'));
 const CreatorCertificates = lazy(() => import('@/pages/creator/CreatorCertificates'));
 const CreatorPaths = lazy(() => import('@/pages/creator/CreatorPaths'));
 const CreatorLive = lazy(() => import('@/pages/creator/CreatorLive'));
@@ -203,6 +205,7 @@ export default function App() {
                 <Route path="/creator/courses" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorCourses /></ProtectedRoute>} />
                 <Route path="/creator/courses/new" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CourseEditor permissions={CREATOR_PERMISSIONS} /></ProtectedRoute>} />
                 <Route path="/creator/courses/:id/edit" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CourseEditor permissions={CREATOR_PERMISSIONS} /></ProtectedRoute>} />
+                <Route path="/creator/enrollments" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorEnrollments /></ProtectedRoute>} />
                 <Route path="/creator/students" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorStudents /></ProtectedRoute>} />
                 <Route path="/creator/certificates" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorCertificates /></ProtectedRoute>} />
                 <Route path="/creator/paths" element={<ProtectedRoute roles={['creator','admin','super_admin']}><CreatorPaths /></ProtectedRoute>} />
@@ -222,6 +225,7 @@ export default function App() {
                 <Route path="/admin" element={<ProtectedRoute roles={['admin','super_admin']}><AdminDash /></ProtectedRoute>} />
                 <Route path="/admin/courses" element={<ProtectedRoute roles={['admin','super_admin']}><AdminCourses /></ProtectedRoute>} />
                 <Route path="/admin/users" element={<ProtectedRoute roles={['admin','super_admin']}><AdminUsers /></ProtectedRoute>} />
+                <Route path="/admin/users/:id/enrollments" element={<ProtectedRoute roles={['admin','super_admin']}><AdminUserEnrollments /></ProtectedRoute>} />
                 <Route path="/admin/users/:id/edit" element={<ProtectedRoute roles={['admin','super_admin']}><AdminUserEdit /></ProtectedRoute>} />
                 <Route path="/admin/enrollments" element={<ProtectedRoute roles={['admin','super_admin']}><AdminEnrollmentsPage /></ProtectedRoute>} />
                 <Route path="/admin/team-requests" element={<ProtectedRoute roles={['admin','super_admin']}><AdminTeamRequests /></ProtectedRoute>} />

@@ -315,6 +315,14 @@ export default function AdminUsers() {
                           <i className="bi bi-journal-bookmark" />
                         </button>
 
+                        <Link
+                          to={`/admin/users/${u.id}/enrollments`}
+                          className="btn btn-sm btn-outline-primary"
+                          title="Open enrollments page"
+                        >
+                          <i className="bi bi-box-arrow-up-right" />
+                        </Link>
+
                         {/* Edit profile */}
                         <Link
                           to={`/admin/users/${u.id}/edit`}

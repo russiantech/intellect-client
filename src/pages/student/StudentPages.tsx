@@ -10,6 +10,7 @@ import RecommendedCourses from '@/components/shared/RecommendedCourses';
 import RecommendedPaths from '@/components/shared/RecommendedPaths';
 import Pagination from '@/components/shared/Pagination';
 import { useClientList } from '@/hooks/useClientList';
+import InstructorUpgradeButton from '@/components/enrollments/InstructorUpgradeButton';
 
 // ── MY COURSES ───────────────────────────────────
 export function MyCourses() {
@@ -17,7 +18,8 @@ export function MyCourses() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
 
-  useEffect(() => { enrollmentsApi.myCourses().then(r => setEnrollments(r.data || [])).finally(() => setLoading(false)); }, []);
+  const reload = () => enrollmentsApi.myCourses().then(r => setEnrollments(r.data || []));
+  useEffect(() => { reload().finally(() => setLoading(false)); }, []);
 
   const filtered = filter === 'all' ? enrollments : enrollments.filter(e => filter === 'completed' ? e.status === 'completed' || e.progress_pct >= 100 : e.status === 'active' && e.progress_pct < 100);
   const list = useClientList(filtered, (e: any) => e.course?.title || '', 12);
@@ -58,6 +60,10 @@ export function MyCourses() {
                   <div className="d-flex justify-content-between align-items-center">
                     <StatusBadge status={e.status} />
                     <span className="text-muted" style={{ fontSize: '0.72rem' }}>{e.completed_topics} topics done</span>
+                  </div>
+                  <div className="mt-2">
+                    <InstructorUpgradeButton courseId={e.course?.id} mode={(e as any).learning_mode}
+                      fee={Number((e.course as any)?.instructor_led_fee || 0)} onUpgraded={reload} />
                   </div>
                 </div>
                 <div className="p-3 border-top">

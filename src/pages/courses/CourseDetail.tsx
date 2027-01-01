@@ -31,6 +31,7 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 
+import InstructorUpgradeButton from '@/components/enrollments/InstructorUpgradeButton';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { money, setActiveCurrency } from '@/utils/money';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -1272,6 +1273,13 @@ const handleEnroll = async () => {
                *  The "per enrollment / per billing period" copy adjusts
                *  to match the selected payment_type.
                */}
+              {isEnrolled && (
+                <div className="mb-3">
+                  <InstructorUpgradeButton courseId={(course as any).id} mode={(course as any).learning_mode}
+                    fee={instructorLedFee} onUpgraded={() => window.location.reload()} />
+                </div>
+              )}
+
               {hasInstructorOption && !isEnrolled && isReady && (
                 <div className="cd-instructor-led-toggle">
                   <label

@@ -3,6 +3,7 @@
 // path enrollments work with models lacking .user relationship.
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { ModeBadge, SourceBadge } from '@/components/enrollments/ModeBadges';
 import toast from 'react-hot-toast';
 import { adminApi, coursesApi, usersApi } from '@/services/api';
 import { Course, User } from '@/types';
@@ -35,6 +36,9 @@ interface CourseEnrollment {
   progress_pct: number;
   completed_topics: number;
   admin_assigned: boolean;
+  learning_mode?: string;
+  source?: string | null;
+  instructor_led_since?: string | null;
   created_at: string;
   completed_at: string | null;
   topics_accessed_this_week: number;
@@ -53,6 +57,8 @@ interface PathEnrollment {
   } | null;
   status: string;
   progress_pct: number;
+  learning_mode?: string;
+  source?: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -78,6 +84,19 @@ export default function AdminEnrollmentsPage() {
   const [courseEnrollmentsPage, setCourseEnrollmentsPage] = useState(1);
   const [courseFilter, setCourseFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  // Shared enrollment filters (course/path picker, learning mode, source)
+  const [enrCourseId, setEnrCourseId] = useState('');
+  const [enrPathId, setEnrPathId] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [pathSearch, setPathSearch] = useState('');
+  const [pathStatus, setPathStatus] = useState('');
+  const [enrOptions, setEnrOptions] = useState<{ courses: any[]; paths: any[] }>({ courses: [], paths: [] });
+  const [courseSummary, setCourseSummary] = useState<any>({});
+  const [pathSummary, setPathSummary] = useState<any>({});
+  useEffect(() => {
+    adminApi.enrollmentOptions().then((r: any) => setEnrOptions({ courses: r.data?.courses || [], paths: r.data?.paths || [] })).catch(() => {});
+  }, []);
 
   // Path enrollments tab
   const [pathEnrollments, setPathEnrollments] = useState<PathEnrollment[]>([]);
@@ -139,15 +158,19 @@ export default function AdminEnrollmentsPage() {
     // The backend expects course_id as an integer. We send search for text filtering.
     if (courseFilter.trim()) params.search = courseFilter.trim();
     if (statusFilter) params.status = statusFilter;
+    if (enrCourseId) params.course_id = enrCourseId;
+    if (modeFilter) params.learning_mode = modeFilter;
+    if (sourceFilter) params.source = sourceFilter;
 
     adminApi.listCourseEnrollments(params)
       .then(r => {
+        setCourseSummary(r.data?.summary || {});
         setCourseEnrollments(r.data?.items || []);
         setCourseEnrollmentsTotal(r.data?.total || 0);
       })
       .catch((err: any) => toast.error(err?.response?.data?.detail || 'Failed to load course enrollments'))
       .finally(() => setCourseEnrollmentsLoading(false));
-  }, [courseEnrollmentsPage, courseFilter, statusFilter]);
+  }, [courseEnrollmentsPage, courseFilter, statusFilter, enrCourseId, modeFilter, sourceFilter]);
 
   useEffect(() => { if (tab === 'courses') loadCourseEnrollments(); }, [loadCourseEnrollments, tab]);
 
@@ -155,15 +178,21 @@ export default function AdminEnrollmentsPage() {
   const loadPathEnrollments = useCallback(() => {
     setPathEnrollmentsLoading(true);
     const params: Record<string, unknown> = { page: pathEnrollmentsPage, per_page: PER_PAGE };
+    if (pathSearch.trim()) params.search = pathSearch.trim();
+    if (pathStatus) params.status = pathStatus;
+    if (enrPathId) params.path_id = enrPathId;
+    if (modeFilter) params.learning_mode = modeFilter;
+    if (sourceFilter) params.source = sourceFilter;
 
     adminApi.listPathEnrollments(params)
       .then(r => {
+        setPathSummary(r.data?.summary || {});
         setPathEnrollments(r.data?.items || []);
         setPathEnrollmentsTotal(r.data?.total || 0);
       })
       .catch((err: any) => toast.error(err?.response?.data?.detail || 'Failed to load path enrollments'))
       .finally(() => setPathEnrollmentsLoading(false));
-  }, [pathEnrollmentsPage]);
+  }, [pathEnrollmentsPage, pathSearch, pathStatus, enrPathId, modeFilter, sourceFilter]);
 
   useEffect(() => { if (tab === 'paths') loadPathEnrollments(); }, [loadPathEnrollments, tab]);
 
@@ -465,7 +494,7 @@ export default function AdminEnrollmentsPage() {
                 <SearchInput
                   value={courseFilter}
                   onChange={v => { setCourseFilter(v); setCourseEnrollmentsPage(1); }}
-                  placeholder="Search by course title, student name, or email…"
+                  placeholder="Search by student name, username or email…"
                 />
               </div>
               <select
@@ -485,6 +514,28 @@ export default function AdminEnrollmentsPage() {
             </div>
           </div>
 
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            {[['', 'All', courseSummary.total], ['instructor_led', 'Instructor-led', courseSummary.instructor_led], ['self_paced', 'Self-paced', courseSummary.self_paced]].map(([v, l, n]: any) => (
+              <button key={v} className={`btn btn-sm ${modeFilter === v ? 'btn-primary' : 'btn-outline-secondary'}`}
+                onClick={() => { setModeFilter(v); setCourseEnrollmentsPage(1); setPathEnrollmentsPage(1); }}>
+                {l} <span className="opacity-75">({n ?? 0})</span>
+              </button>
+            ))}
+            <select className="form-select" style={{ width: 'auto', minWidth: 200, maxWidth: 280 }} value={enrCourseId}
+              onChange={e => { setEnrCourseId(e.target.value); setCourseEnrollmentsPage(1); }}>
+              <option value="">All courses</option>
+              {enrOptions.courses.map((o: any) => <option key={o.id} value={o.id}>{o.title}</option>)}
+            </select>
+            <select className="form-select" style={{ width: 'auto', minWidth: 140 }} value={sourceFilter}
+              onChange={e => { setSourceFilter(e.target.value); setCourseEnrollmentsPage(1); setPathEnrollmentsPage(1); }}>
+              <option value="">Any source</option>
+              <option value="free">Free</option>
+              <option value="paid">Paid</option>
+              <option value="admin">Admin assigned</option>
+              <option value="path">Via path</option>
+            </select>
+          </div>
+
           {courseEnrollmentsLoading ? <Spinner /> : courseEnrollments.length === 0 ? (
             <Empty icon="bi-journal-x" title="No enrollments found" subtitle="Try adjusting your filters" />
           ) : (
@@ -496,6 +547,7 @@ export default function AdminEnrollmentsPage() {
                       <tr>
                         <th>Student</th>
                         <th>Course</th>
+                        <th>How enrolled</th>
                         <th>Progress</th>
                         <th>Status</th>
                         <th>Enrolled</th>
@@ -520,6 +572,7 @@ export default function AdminEnrollmentsPage() {
                               {e.course?.creator?.name} · {e.completed_topics} topics done
                             </div>
                           </td>
+                          <td><div className="d-flex flex-wrap gap-1"><ModeBadge mode={e.learning_mode} /><SourceBadge source={e.source} /></div></td>
                           <td>
                             <div className="d-flex align-items-center gap-2">
                               <div className="progress flex-1" style={{ height: 6, minWidth: 80 }}>
@@ -575,6 +628,45 @@ export default function AdminEnrollmentsPage() {
          ═══════════════════════════════════════════════════════════════ */}
       {tab === 'paths' && (
         <div>
+          <div className="card mb-3">
+            <div className="p-3 d-flex flex-wrap gap-3 align-items-center">
+              <div style={{ flex: '1 1 260px' }}>
+                <SearchInput value={pathSearch} onChange={v => { setPathSearch(v); setPathEnrollmentsPage(1); }} placeholder="Search by student name or email…" />
+              </div>
+              <select className="form-select" style={{ width: 'auto', minWidth: 160 }} value={pathStatus}
+                onChange={e => { setPathStatus(e.target.value); setPathEnrollmentsPage(1); }}>
+                <option value="">All Statuses</option>
+                {['active', 'completed', 'suspended', 'dropped'].map(st => (
+                  <option key={st} value={st}>{st.charAt(0).toUpperCase() + st.slice(1)}</option>
+                ))}
+              </select>
+              <span className="text-muted" style={{ fontSize: '0.8rem' }}>
+                {pathEnrollmentsTotal} enrollment{pathEnrollmentsTotal !== 1 ? 's' : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            {[['', 'All', pathSummary.total], ['instructor_led', 'Instructor-led', pathSummary.instructor_led], ['self_paced', 'Self-paced', pathSummary.self_paced]].map(([v, l, n]: any) => (
+              <button key={v} className={`btn btn-sm ${modeFilter === v ? 'btn-primary' : 'btn-outline-secondary'}`}
+                onClick={() => { setModeFilter(v); setCourseEnrollmentsPage(1); setPathEnrollmentsPage(1); }}>
+                {l} <span className="opacity-75">({n ?? 0})</span>
+              </button>
+            ))}
+            <select className="form-select" style={{ width: 'auto', minWidth: 200, maxWidth: 280 }} value={enrPathId}
+              onChange={e => { setEnrPathId(e.target.value); setPathEnrollmentsPage(1); }}>
+              <option value="">All learning paths</option>
+              {enrOptions.paths.map((o: any) => <option key={o.id} value={o.id}>{o.title}</option>)}
+            </select>
+            <select className="form-select" style={{ width: 'auto', minWidth: 140 }} value={sourceFilter}
+              onChange={e => { setSourceFilter(e.target.value); setCourseEnrollmentsPage(1); setPathEnrollmentsPage(1); }}>
+              <option value="">Any source</option>
+              <option value="free">Free</option>
+              <option value="paid">Paid</option>
+              <option value="admin">Admin assigned</option>
+              
+            </select>
+          </div>
           {pathEnrollmentsLoading ? <Spinner /> : pathEnrollments.length === 0 ? (
             <Empty icon="bi-diagram-3" title="No path enrollments found" />
           ) : (
@@ -586,6 +678,7 @@ export default function AdminEnrollmentsPage() {
                       <tr>
                         <th>Student</th>
                         <th>Learning Path</th>
+                        <th>How enrolled</th>
                         <th>Progress</th>
                         <th>Status</th>
                         <th>Enrolled</th>
@@ -610,6 +703,7 @@ export default function AdminEnrollmentsPage() {
                               {e.path?.courses_count} courses
                             </div>
                           </td>
+                          <td><div className="d-flex flex-wrap gap-1"><ModeBadge mode={e.learning_mode} /><SourceBadge source={e.source} /></div></td>
                           <td>
                             <div className="d-flex align-items-center gap-2">
                               <div className="progress flex-1" style={{ height: 6, minWidth: 80 }}>

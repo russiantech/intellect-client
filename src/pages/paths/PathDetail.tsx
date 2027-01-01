@@ -9,6 +9,7 @@
  * payment_type so the backend creates the right Paystack transaction.
  */
 
+import InstructorUpgradeButton from '@/components/enrollments/InstructorUpgradeButton';
 import { useState, useEffect, useMemo } from 'react';
 import { money } from '@/utils/money';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -536,6 +537,13 @@ function PathDetailView({ path, pathId }: { path: LearningPath; pathId: number }
                   slug={pathSlug}
                 />
               </div>
+
+              {isEnrolled && (
+                <div className="mb-3">
+                  <InstructorUpgradeButton pathId={(path as any).id} mode={(path as any).learning_mode}
+                    fee={instructorLedFee} onUpgraded={() => window.location.reload()} />
+                </div>
+              )}
 
               {/* ── Instructor-led toggle ── */}
               {hasInstructorOption && !isEnrolled && isReady && (

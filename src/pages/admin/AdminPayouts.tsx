@@ -36,7 +36,7 @@ export default function AdminPayouts() {
   const [rows, setRows] = useState<any[]>([]);
   const [pays, setPays] = useState<any[]>([]);
   const [cfg, setCfg] = useState<any>(null);
-  const [status, setStatus] = useState('held');
+  const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pg, setPg] = useState(1);
@@ -50,6 +50,16 @@ export default function AdminPayouts() {
   const openPay = (p: any) => { setPay(p); setForm({ channel: p.channel || 'bank_transfer', reference: '', comment: '' }); setEvents([]);
     payoutsApi.adminEvents(p.id).then(r => setEvents(r.data || [])).catch(() => {}); };
   const closePay = () => setPay(null);
+  // One pause/unpause control per creator (in the details modal) instead of one per payout row.
+  const toggleFreeze = async (p: any) => {
+    const next = !p.account_frozen; setBusy(true);
+    try {
+      await payoutsApi.adminFreeze(p.user.id, next, next ? 'Under review' : undefined);
+      toast.success(next ? 'Payout account paused' : 'Payout account restored');
+      setPay((cur: any) => (cur ? { ...cur, account_frozen: next } : cur));
+      setRows(rs => rs.map(r => (r.user?.id === p.user.id ? { ...r, account_frozen: next } : r)));
+    } catch (e: any) { toast.error(errMsg(e, 'Failed')); } finally { setBusy(false); }
+  };
   const run = async (fn: () => Promise<any>, ok: string) => { setBusy(true);
     try { await fn(); toast.success(ok); closePay(); load(); } catch (e: any) { toast.error(errMsg(e, 'Failed')); } finally { setBusy(false); } };
 
@@ -97,7 +107,7 @@ export default function AdminPayouts() {
           <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0" style={{ fontSize: '0.85rem' }}>
             <thead><tr><th>Creator</th><th>Amount</th><th>Bank</th><th>Refund rate</th><th>Status</th><th /></tr></thead>
             <tbody>{rows.map(p => (
-              <tr key={p.id}><td>{p.user.name || p.user.username}</td><td>{naira(p.amount)}</td><td className="text-muted">{p.bank}</td>
+              <tr key={p.id}><td>{p.user.name || p.user.username}{p.account_frozen && <span className="badge bg-warning text-dark ms-2" title="This creator's payout account is paused">Paused</span>}</td><td>{naira(p.amount)}</td><td className="text-muted">{p.bank}</td>
                 <td>{(p.refund_rate * 100).toFixed(1)}%</td>
                 <td>{STATUS_LABEL[p.status] || p.status}{p.channel && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{CHANNELS.find(c => c[0] === p.channel)?.[1] || p.channel}{p.channel_reference ? ` · ${p.channel_reference}` : ''}</div>}{p.hold_reason && <div className="text-muted" style={{ fontSize: '0.72rem' }}>{p.hold_reason}</div>}</td>
                 <td className="text-end text-nowrap">
@@ -107,7 +117,6 @@ export default function AdminPayouts() {
                   {p.status === 'held' && <>
                     <button className="btn btn-sm btn-primary me-1" onClick={() => act(() => payoutsApi.adminApprove(p.id), 'Approved and sent')}>Approve</button>
                     <button className="btn btn-sm btn-outline-danger me-1" onClick={() => act(() => payoutsApi.adminReject(p.id, 'Rejected after review'), 'Rejected')}>Reject</button></>}
-                  <button className="btn btn-sm btn-outline-secondary" onClick={() => act(() => payoutsApi.adminFreeze(p.user.id, !p.account_frozen, p.account_frozen ? undefined : 'Under review'), p.account_frozen ? 'Payout account restored' : 'Payout account paused')}>{p.account_frozen ? 'Unpause account' : 'Pause account'}</button>
                 </td></tr>))}</tbody></table></div></div>)}
         <SimplePager page={pg} count={rows.length} perPage={50} onChange={setPg} />
       </>) : tab === 'refunds' ? (<>
@@ -153,6 +162,11 @@ export default function AdminPayouts() {
               <div className="modal-body" style={{ fontSize: '0.88rem' }}>
                 <div className="mb-3"><div className="fw-600">{pay.user.name || pay.user.username}</div>
                   <div className="text-muted">{pay.user.email}</div>
+                  <div className="d-flex align-items-center gap-2 mt-2">
+                    {pay.account_frozen && <span className="badge bg-warning text-dark">Payout account paused</span>}
+                    <button className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => toggleFreeze(pay)}>
+                      {pay.account_frozen ? 'Unpause account' : 'Pause account'}</button>
+                  </div>
                   {pay.bank_details && <div className="mt-2 p-2 rounded" style={{ background: 'var(--hover-bg)' }}>
                     <div>{pay.bank_details.bank_name}</div><div className="fw-600">{pay.bank_details.account_number}</div><div>{pay.bank_details.account_name}</div></div>}
                   <div className="mt-2">Status: <b>{STATUS_LABEL[pay.status] || pay.status}</b></div>

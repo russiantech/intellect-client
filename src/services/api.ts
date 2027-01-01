@@ -528,6 +528,7 @@ export const paymentsApi = {
   listPlans:       (params?: any)     => api.get('/payments/plans', { params }),
   createPlan:      (data: any)        => api.post('/payments/plans', data),
   myPayments:      () => api.get('/payments/my-payments'),
+  upgradeInstructorLed: (data: { course_id?: number; path_id?: number; callback_url?: string }) => api.post('/payments/instructor-led/upgrade', data),
 };
 
 // ─── ADMIN ────────────────────────────────────────
@@ -597,6 +598,8 @@ export const adminApi = {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // Course Enrollments
+enrollmentOptions: () => api.get('/admin/enrollments/options'),
+
 listCourseEnrollments: (params?: Record<string, unknown>) => 
   api.get('/admin/enrollments/courses', { params }),
 
@@ -634,6 +637,9 @@ getUserActivity: (userId: number, periodDays: number = 30) =>
 
 // ─── CREATOR ─────────────────────────────────────
 export const creatorApi = {
+  enrollmentOptions: ()               => api.get('/creator/enrollments/options'),
+  courseEnrollments: (params?: any)   => api.get('/creator/enrollments/courses', { params }),
+  pathEnrollments:   (params?: any)   => api.get('/creator/enrollments/paths', { params }),
   requestRole: (data: any)            => api.post('/creator/request-creator', data),
   myRequests:  ()                     => api.get('/creator/my-requests'),
   myCourses:   (params?: any)         => api.get('/creator/my-courses', { params }),

@@ -46,6 +46,7 @@ const creatorLinks: NavItem[] = [
   { to: '/creator/courses', icon: 'bi-journal-richtext', label: 'My Courses' },
   { to: '/creator/courses/new', icon: 'bi-plus-circle', label: 'Create Course' },
   { to: '/creator/students', icon: 'bi-people', label: 'Students' },
+  { to: '/creator/enrollments', icon: 'bi-person-lines-fill', label: 'Enrollments' },
   { to: '/creator/live', icon: 'bi-camera-video', label: 'Live Sessions' },
   { to: '/creator/discounts', icon: 'bi-tag', label: 'Discounts' },
   { to: '/calendar', icon: 'bi-calendar-week', label: 'Timetable' },
