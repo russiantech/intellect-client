@@ -5,6 +5,7 @@ import { creatorApi } from '@/services/api';
 import { Spinner, Empty, PageTitle, StatusBadge, Avatar } from '@/components/shared/index';
 import Pagination from '@/components/shared/Pagination';
 import { useClientList } from '@/hooks/useClientList';
+import { PurchaseBadge } from '@/components/enrollments/ModeBadges';
 
 export function CreatorCourses() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -100,39 +101,78 @@ export function CreatorStudents() {
   );
 }
 
+const PURCHASE_TYPES: [string, string][] = [
+  ['enrolment_self_paced', 'Self-paced only'],
+  ['enrolment_instructor_led', 'Enrolment + instructor-led'],
+  ['instructor_led_upgrade', 'Instructor-led added later'],
+  ['unrecorded', 'Mode not recorded'],
+];
+
 export function EarningsPanel() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => { creatorApi.earnings().then(r => setData(r.data)).finally(() => setLoading(false)); }, []);
+  const [page, setPage] = useState(1);
+  const [kind, setKind] = useState('');
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => { const t = setTimeout(() => { setSearch(text.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [text]);
+  useEffect(() => {
+    setLoading(true);
+    creatorApi.earnings({ page, per_page: 20, purchase_type: kind || undefined, search: search || undefined })
+      .then(r => setData(r.data)).finally(() => setLoading(false));
+  }, [page, kind, search]);
+  const sum = data?.summary || {};
+  const filtered = !!(kind || search);
   return (
     <div className="fade-in">
-      {loading ? <Spinner /> : !data ? null : (
+      {!data && loading ? <Spinner /> : !data ? null : (
         <>
           <div className="row g-3 mb-4">
-            <div className="col-6 col-md-4">
+            <div className="col-6 col-md-3">
               <div className="card p-3 text-center">
                 <div className="fw-700 fs-4 text-primary">{money(data.total || 0)}</div>
                 <div className="text-muted small">Total Earnings</div>
               </div>
             </div>
+            {PURCHASE_TYPES.filter(([k]) => sum[k]).map(([k, l]) => (
+              <div className="col-6 col-md-3" key={k}>
+                <div className="card p-3 text-center">
+                  <div className="fw-700 fs-5">{sum[k].count}</div>
+                  <div className="text-muted small">{l}</div>
+                  <div className="text-success small fw-600">{money(sum[k].creator_amount || 0)}</div>
+                </div>
+              </div>
+            ))}
           </div>
-          {data.payments?.length === 0 ? <Empty icon="bi-currency-dollar" title="No earnings yet" subtitle="Earnings from paid course enrollments will appear here." /> : (
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            <input className="form-control" style={{ maxWidth: 280 }} placeholder="Search by course or path…" value={text} onChange={e => setText(e.target.value)} />
+            <select className="form-select" style={{ width: 'auto', minWidth: 220 }} value={kind} onChange={e => { setKind(e.target.value); setPage(1); }}>
+              <option value="">All purchase types</option>
+              {PURCHASE_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </div>
+          {data.payments?.length === 0 ? <Empty icon="bi-currency-dollar" title={filtered ? 'No matching sales' : 'No earnings yet'} subtitle={filtered ? 'Try adjusting your filters.' : 'Earnings from paid course enrollments will appear here.'} /> : (
             <div className="card overflow-hidden">
+              <div className="table-responsive">
               <table className="table mb-0">
-                <thead><tr><th>Course</th><th>Amount</th><th>Your Cut</th><th>Date</th></tr></thead>
+                <thead><tr><th>Course</th><th>What was paid for</th><th>Amount</th><th>Instructor-led part</th><th>Your Cut</th><th>Date</th></tr></thead>
                 <tbody>
                   {data.payments?.map((p: any) => (
                     <tr key={p.id}>
                       <td style={{ fontSize: '0.875rem' }}>{p.course?.title || (p.path ? `Path: ${p.path.title}` : '—')}</td>
+                      <td><PurchaseBadge type={p.purchase_type} label={p.purchase_label} /></td>
                       <td style={{ fontSize: '0.875rem' }}>{money(Number(p.amount))}</td>
+                      <td style={{ fontSize: '0.8rem' }}>{p.instructor_led_amount ? money(Number(p.instructor_led_amount)) : '—'}</td>
                       <td style={{ fontSize: '0.875rem' }} className="fw-600 text-success">{money(Number(p.creator_amount || 0))}</td>
                       <td style={{ fontSize: '0.8rem' }}>{p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
+          <Pagination page={page} pages={data.pages || 1} onPageChange={setPage} ariaLabel="Sales pages" />
         </>
       )}
     </div>

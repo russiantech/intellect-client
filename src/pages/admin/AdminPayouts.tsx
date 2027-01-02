@@ -3,6 +3,7 @@ import api from '@/services/api';
 import SimplePager from '@/components/shared/SimplePager';
 import toast from 'react-hot-toast';
 import { payoutsApi } from '@/services/api';
+import { PurchaseBadge } from '@/components/enrollments/ModeBadges';
 import { Spinner, Empty, PageTitle } from '@/components/shared/index';
 
 const naira = (n: number) => `₦${(n || 0).toLocaleString('en-NG')}`;
@@ -37,13 +38,14 @@ export default function AdminPayouts() {
   const [pays, setPays] = useState<any[]>([]);
   const [cfg, setCfg] = useState<any>(null);
   const [status, setStatus] = useState('');
+  const [purchaseType, setPurchaseType] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pg, setPg] = useState(1);
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => { const t = setTimeout(() => { setSearch(searchText.trim()); setPg(1); }, 300); return () => clearTimeout(t); }, [searchText]);
-  useEffect(() => { setPg(1); }, [tab, status]);
+  useEffect(() => { setPg(1); }, [tab, status, purchaseType]);
   const [pay, setPay] = useState<any>(null);            // payout open in the manual-disbursement modal
   const [form, setForm] = useState({ channel: 'bank_transfer', reference: '', comment: '' });
   const [events, setEvents] = useState<any[]>([]);
@@ -66,11 +68,11 @@ export default function AdminPayouts() {
   const load = () => {
     setLoading(true);
     const req = tab === 'payouts' ? payoutsApi.adminList(status || undefined, pg, search).then(r => setRows(r.data || []))
-      : tab === 'refunds' ? payoutsApi.adminPayments('successful', pg).then(r => setPays(r.data || []))
+      : tab === 'refunds' ? payoutsApi.adminPayments('successful', pg, purchaseType).then(r => setPays(r.data || []))
       : payoutsApi.adminSettings().then(r => setCfg(r.data));
     req.catch(() => toast.error('Failed to load')).finally(() => setLoading(false));
   };
-  useEffect(load, [tab, status, pg, search]);
+  useEffect(load, [tab, status, pg, search, purchaseType]);
   const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); toast.success(ok); load(); } catch (e: any) { toast.error(errMsg(e, 'Failed')); } };
 
   const refund = (p: any) => {
@@ -120,12 +122,14 @@ export default function AdminPayouts() {
                 </td></tr>))}</tbody></table></div></div>)}
         <SimplePager page={pg} count={rows.length} perPage={50} onChange={setPg} />
       </>) : tab === 'refunds' ? (<>
+        <div className="mb-3"><select className="form-select" style={{ maxWidth: 260 }} value={purchaseType} onChange={e => setPurchaseType(e.target.value)}>
+          <option value="">All purchase types</option><option value="enrolment_self_paced">Self-paced only</option><option value="enrolment_instructor_led">Enrolment + instructor-led</option><option value="instructor_led_upgrade">Instructor-led added later</option><option value="unrecorded">Mode not recorded</option></select></div>
         {pays.length === 0 ? <Empty icon="bi-receipt" title="No sales yet" /> : (
           <div className="card overflow-hidden"><div className="table-responsive"><table className="table mb-0" style={{ fontSize: '0.85rem' }}>
-            <thead><tr><th>Date</th><th>Buyer</th><th>Item</th><th>Amount</th><th>Refund period</th><th /></tr></thead>
+            <thead><tr><th>Date</th><th>Buyer</th><th>Item</th><th>What was paid for</th><th>Amount</th><th>Refund period</th><th /></tr></thead>
             <tbody>{pays.map(p => (
               <tr key={p.id}><td>{new Date(p.created_at).toLocaleDateString('en-NG')}</td><td>{p.buyer.name || p.buyer.username}</td>
-                <td className="text-truncate" style={{ maxWidth: 220 }}>{p.item}</td><td>{naira(p.amount)}</td>
+                <td className="text-truncate" style={{ maxWidth: 220 }}>{p.item}</td><td><PurchaseBadge type={p.purchase_type} label={p.purchase_label} />{p.instructor_led_amount ? <div className="text-muted" style={{ fontSize: '0.72rem' }}>incl. {naira(p.instructor_led_amount)} instructor-led</div> : null}</td><td>{naira(p.amount)}</td>
                 <td>{p.within_window ? <span className="badge bg-success">open until {new Date(p.refundable_until).toLocaleDateString('en-NG')}</span> : <span className="badge bg-secondary">ended</span>}</td>
                 <td className="text-end"><button className="btn btn-sm btn-outline-danger" onClick={() => refund(p)}>{p.within_window ? 'Refund' : 'Refund (override)'}</button></td></tr>))}</tbody></table></div></div>)}
         <SimplePager page={pg} count={pays.length} perPage={50} onChange={setPg} />

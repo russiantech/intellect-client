@@ -342,7 +342,7 @@ export const payoutsApi = {
   adminRunAuto: ()               => api.post('/payouts/admin/run-auto'),
   adminSettings: ()              => api.get('/payouts/admin/settings'),
   adminSaveSettings: (data: any) => api.put('/payouts/admin/settings', data),
-  adminPayments: (status = 'successful', page = 1) => api.get('/payouts/admin/payments', { params: { status, page } }),
+  adminPayments: (status = 'successful', page = 1, purchaseType?: string) => api.get('/payouts/admin/payments', { params: { status, page, purchase_type: purchaseType || undefined } }),
   adminRefund: (id: number, data: { reason?: string; gateway_refund?: boolean; force?: boolean }) => api.post(`/payouts/admin/payments/${id}/refund`, data),
 };
 
@@ -645,7 +645,7 @@ export const creatorApi = {
   myCourses:   (params?: any)         => api.get('/creator/my-courses', { params }),
   analytics:   ()                     => api.get('/creator/analytics'),
   students:    (courseId?: number)    => api.get('/creator/students', { params: { course_id: courseId } }),
-  earnings:    ()                     => api.get('/creator/earnings'),
+  earnings:    (params?: any)         => api.get('/creator/earnings', { params }),
   plan:        ()                     => api.get('/creator/plan'),
   planCheckout:(data: { plan: string; period: string; currency?: string }) => api.post('/creator/plan/checkout', data),
   planVerify:  (reference: string)    => api.post('/creator/plan/verify', { reference }),

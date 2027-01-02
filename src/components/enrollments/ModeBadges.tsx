@@ -15,3 +15,11 @@ export function SourceBadge({ source }: { source?: string | null }) {
   if (!source) return null;
   return <span className="badge bg-light text-dark border" style={{ fontSize: '0.68rem' }}>{SOURCE_LABEL[source] || source}</span>;
 }
+
+export function PurchaseBadge({ type, label }: { type?: string; label?: string }) {
+  const cls = type === 'enrolment_instructor_led' ? 'bg-warning text-dark'
+    : type === 'instructor_led_upgrade' ? 'bg-info text-dark'
+    : type === 'enrolment_self_paced' ? 'bg-secondary' : 'bg-light text-dark border';
+  return <span className={`badge ${cls}`} style={{ fontSize: '0.68rem' }}>{label || '—'}</span>;
+}
+
